@@ -4,6 +4,8 @@ Every amount is a formula on the BOQ sheets, so a price typed into a chapter she
 Which BOQ work falls in which instalment is a table on the แบ่งงวด tab with yellow cells the user can change.
 """
 
+import unicodedata
+
 PAY, CHECK = "แบ่งงวด", "ตรวจก่อนจ่าย"
 SHEETS = (PAY, CHECK)
 # (done-when text) per instalment, in the clip's order: roof before brick, so the crew lays brick in the shade
@@ -96,6 +98,11 @@ def kind(sheet):
     return next((i for i, w in enumerate(KINDS) if w in sheet), None)
 
 
+def wide(text):
+    """Characters that take width: Thai vowel and tone marks sit above or below the letter before them."""
+    return sum(unicodedata.category(ch) != "Mn" for ch in text)
+
+
 def stage_of(sheet_no, section, item=None):
     """(instalment 1-7, warning or "") for a BOQ section, or for one wall item when item is given.
     sheet_no is kind(sheet name); None puts every row in instalment 4 with a warning."""
@@ -124,7 +131,7 @@ def links(index):
     for _, sheet, code, name, total, items in index:
         no = kind(sheet)
         if is_wall(no, name):
-            out += [(sheet, f"{code} {name.strip()} · {lab.strip()}", row, *stage_of(no, name, lab)) for lab, row in items]
+            out += [(sheet, f"{code} ผนัง · {lab.strip()}", row, *stage_of(no, name, lab)) for lab, row in items]
         else:
             out.append((sheet, f"{code} {name}", total, *stage_of(no, name)))
     return out
@@ -251,7 +258,7 @@ def ops(b, cmd, put, band, header_block, index):
     put("A5", [["✓", "รายการตรวจ", "ดูจากอะไร", "วันที่ตรวจ", "ผู้ตรวจ"]])
     band("A5:E5", GREEN)
     cmd("home.alignCenter", range="A5:E5")
-    r = 6
+    r, tall = 6, []
     for key in ["ทุกงวด", *range(1, 8), "คืนประกัน"]:
         if key == "ทุกงวด":
             put(f"A{r}", [["ก่อนจ่ายทุกงวด", None, None, None, None]])
@@ -264,6 +271,7 @@ def ops(b, cmd, put, band, header_block, index):
         cmd("home.numberFormat", range=f"D{r}", code=MONEY)
         items = CHECKS[key]
         put(f"A{r + 1}", [["☐", what, how, None, None] for what, how in items])
+        tall += [r + 1 + i for i, (what, how) in enumerate(items) if wide(what) > 60 or wide(how) > 33]   # wraps to 2 lines
         cmd("home.alignCenter", range=f"A{r + 1}:A{r + len(items)}")
         r += len(items) + 1
     cmd("home.borders", range=f"A5:E{r - 1}", preset="all", style="thin", color=GREY)
@@ -273,6 +281,9 @@ def ops(b, cmd, put, band, header_block, index):
     cmd("home.italic", range=f"A{r + 1}", on=True)
     cmd("home.fontName", range=f"A1:E{r + 1}", name=font)
     cmd("home.rowHeight", rows=f"6:{r - 1}", height=22)
+    cmd("home.wrapText", range=f"B6:C{r - 1}", on=True)   # a long item must not run under ดูจากอะไร (Excel cuts it there)
+    for t in tall:
+        cmd("home.rowHeight", rows=f"{t}:{t}", height=40)
     for cols, w in [("A:A", 16), ("B:B", 64), ("C:C", 34), ("D:D", 14), ("E:E", 18)]:
         cmd("home.columnWidth", cols=cols, chars=w)
     cmd("view.freezePanes", cell="A6")

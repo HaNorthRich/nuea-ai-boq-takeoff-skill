@@ -580,6 +580,7 @@ def selftest():
         assert [pay[f"D{r}"].value for r in range(27, 31)] == [1, 4, 4, 7] and pay["C28"].value == "='งานสถาปัตยกรรม'!I11"
         assert pay["E28"].value == instalments.WARN and pay["E19"].value == "=ROUND($C$5*J19-SUM(E13:E18),2)" and len(pay._charts) == 1
         chk = wb["ตรวจก่อนจ่าย"]
+        assert chk["B12"].alignment.wrap_text and chk.row_dimensions[12].height == 40 and chk.row_dimensions[7].height == 22   # long item wraps
         assert chk["A6"].value == "ก่อนจ่ายทุกงวด" and chk["B14"].value == "='แบ่งงวด'!B13" and chk["D14"].value == "='แบ่งงวด'!H13", chk["B14"].value
         lines = [json.loads(l) for l in open(j, encoding="utf-8")]
         assert lines[0] == {"command": "sheet.rename", "params": {"name": "สรุปราคา"}} and len(lines) == len(ops(d))
