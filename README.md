@@ -3,7 +3,7 @@
 > **For Claude and other AI agents:** to install this skill, follow [INSTALL.md](INSTALL.md)
 > (raw: https://raw.githubusercontent.com/HaNorthRich/nuea-ai-boq-takeoff-skill/main/INSTALL.md).
 
-## ใครลง Skill นี้ไปแล้ว อัปเดตให้มีแท็บแบ่งงวดงาน (v1.2.0 · จากคลิป EP8)
+## ใครลง Skill นี้ไปแล้ว อัปเดตให้มีแท็บแบ่งงวดงาน (v1.2 · จากคลิป EP8)
 
 เวอร์ชันนี้เพิ่ม 2 แท็บเข้าไปในไฟล์ BOQ ไฟล์เดิมครับ ตัวเลขทุกช่องดึงจาก BOQ ของบ้านคุณเอง แก้ราคาใน BOQ แล้วงวดเปลี่ยนตามทันที
 
