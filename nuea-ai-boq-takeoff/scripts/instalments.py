@@ -167,8 +167,8 @@ def ops(b, cmd, put, band, header_block, index):
     cmd("sheet.activate", sheet=PAY)
     header_block("ตัวอย่างการแบ่งงวดตามมูลค่างานจาก BOQ บ้านหลังนี้", "K")
     put("A3", [[DISCLAIMER]])
-    put("A5", [["ราคาสัญญา (บาท · ตั้งต้นจาก BOQ ถ้าสัญญาจริงต่างจากนี้ ให้แก้ช่องนี้)", None, "='สรุปราคา'!E22"],
-               ["มูลค่างานจาก BOQ ก่อนค่าดำเนินการ กำไร VAT (บาท)", None, "='สรุปราคา'!E16"],
+    put("A5", [["ราคาสัญญา (บาท · ตั้งต้นจาก BOQ ถ้าสัญญาจริงต่างจากนี้ ให้แก้ช่องนี้)", None, f"={b.sheet_ref('สรุปราคา')}!E22"],
+               ["มูลค่างานจาก BOQ ก่อนค่าดำเนินการ กำไร VAT (บาท)", None, f"={b.sheet_ref('สรุปราคา')}!E16"],
                ["เงินล่วงหน้า (หักคืนในงวด 1)", None, SAMPLE["advance"]],
                ["เงินประกันผลงาน (หักไว้ทุกงวด)", None, SAMPLE["retention"]],
                ["คืนเงินประกันหลังรับมอบ (เดือน)", None, SAMPLE["months"]]])
@@ -201,7 +201,7 @@ def ops(b, cmd, put, band, header_block, index):
                        f"=F{E + 1}", f"=IF($C$5=0,0,(H{E + 1}+H{E + 2})/$C$5)", f"=J{E}", None]])
     put(f"A{E + 3}", [["ตรวจยอด", "งานรวม ลบ BOQ และจ่ายรวม ลบ ราคาสัญญา (ต้องเป็น 0)", f"=ROUND(C{E + 1}-C6,2)", None, None, None, None,
                        f"=ROUND(H{E + 1}+H{E + 2}-C5,2)", None, None,
-                       f'=IF(AND(C{E + 3}=0,H{E + 3}=0),"✓ ครบ","⚠ ดูตารางจับคู่ด้านล่าง")']])
+                       f'=IF($C$5=0,"⚠ ราคาสัญญาเป็น 0: ยังไม่มีราคา หรือโปรแกรมนี้คำนวณข้ามชีตไม่ได้",IF(AND(C{E + 3}=0,H{E + 3}=0),"✓ ครบ","⚠ ดูตารางจับคู่ด้านล่าง"))']])
     cmd("home.italic", range=f"A{E + 3}:K{E + 3}", on=True)
     cmd("home.numberFormat", range="C5:C6", code=MONEY)
     cmd("home.numberFormat", range="C7:C8", code="0.0%")
@@ -223,7 +223,7 @@ def ops(b, cmd, put, band, header_block, index):
     band(f"A{m0 - 2}:K{m0 - 2}", NAVY)
     put(f"A{m0 - 1}", [["หมวด", "งานใน BOQ", "มูลค่างาน (บาท)", "งวด", "หมายเหตุ"]])
     band(f"A{m0 - 1}:K{m0 - 1}", SAND, INK)
-    put(f"A{m0}", [[sheet, "  " + text, f"='{sheet}'!I{row}", n, warn] for sheet, text, row, n, warn in rows])
+    put(f"A{m0}", [[sheet, "  " + text, f"={b.sheet_ref(sheet)}!I{row}", n, warn] for sheet, text, row, n, warn in rows])
     cmd("home.fillColor", range=f"D{m0}:D{m1}", color=YELLOW)
     cmd("home.alignCenter", range=f"D{m0}:D{m1}")
     cmd("home.numberFormat", range=f"C{m0}:C{m1}", code=MONEY)
@@ -256,10 +256,10 @@ def ops(b, cmd, put, band, header_block, index):
         if key == "ทุกงวด":
             put(f"A{r}", [["ก่อนจ่ายทุกงวด", None, None, None, None]])
         elif key == "คืนประกัน":
-            put(f"A{r}", [["คืนเงินประกัน", f"='{PAY}'!B{E + 2}", "คืน (บาท)", f"='{PAY}'!H{E + 2}", None]])
+            put(f"A{r}", [["คืนเงินประกัน", f"={b.sheet_ref(PAY)}!B{E + 2}", "คืน (บาท)", f"={b.sheet_ref(PAY)}!H{E + 2}", None]])
         else:
             pr = S + key - 1
-            put(f"A{r}", [[f"งวด {key}", f"='{PAY}'!B{pr}", "จ่ายจริง (บาท)", f"='{PAY}'!H{pr}", None]])
+            put(f"A{r}", [[f"งวด {key}", f"={b.sheet_ref(PAY)}!B{pr}", "จ่ายจริง (บาท)", f"={b.sheet_ref(PAY)}!H{pr}", None]])
         band(f"A{r}:E{r}", SAND, INK)
         cmd("home.numberFormat", range=f"D{r}", code=MONEY)
         items = CHECKS[key]

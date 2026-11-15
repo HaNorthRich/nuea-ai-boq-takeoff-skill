@@ -4,6 +4,7 @@
     python3 build_boq.py <qty.json> --out BOQ.xlsx        # opens in GridCraft, Excel, LibreOffice, Google Sheets
     python3 build_boq.py <qty.json> --jsonl boq.jsonl     # then: gridcraft-cli run --script boq.jsonl --out BOQ.xlsx
     python3 build_boq.py <qty.json> --out T.xlsx --blank  # same rows, no quantities or prices (an empty template)
+    python3 build_boq.py <qty.json> --out BOQ.xlsx --numbers  # for Apple Numbers (GridCraft cannot read that file)
     An existing --out file is refused (the user may have typed prices into it); add --force to replace it.
     python3 build_boq.py --selftest
 
@@ -32,6 +33,14 @@ RESERVED = ("สรุปราคา", "ข้อมูลโครงการ
 FORMULA = re.compile("[\\s\u200b-\u200f\u2060\ufeff\u00ad\\x00-\\x1f]*(=|\\+|@|-(?=\\S))")   # what a spreadsheet may read as a formula
 HEAD = ["ลำดับ", "รายการ", "ปริมาณ", "หน่วย", "ราคาวัสดุ\n(บาท/หน่วย)", "รวมค่าวัสดุ\n(บาท)", "ค่าแรง\n(บาท/หน่วย)",
         "รวมค่าแรง\n(บาท)", "รวมทั้งสิ้น\n(บาท)", "หมายเหตุ · ที่มาของตัวเลข", "ผู้จัดหา"]
+
+
+def sheet_ref(name, numbers=False):
+    """A sheet name as a formula writes it. Quoted is the default: GridCraft 0.19 cannot read a bare Thai name with a
+    tone mark (งานโครงสร้าง!F13). Apple Numbers is the opposite: it drops a formula whose quoted Thai name has a tone
+    mark or an upper vowel, so --numbers writes a one-word name bare (as Excel itself does: อาคารAผ่อนตรง!G8)."""
+    bare = numbers and name.isidentifier() and not re.fullmatch(r"[A-Za-z]{1,3}\d+|[Rr]\d*[Cc]\d*|TRUE|FALSE", name, re.I)
+    return name if bare else f"'{name}'"
 
 
 def r2(x):
@@ -161,12 +170,13 @@ def expected(d):
     return out
 
 
-def ops(d, blank=False):
+def ops(d, blank=False, numbers=False):
     """The workbook as a list of (command, params): GridCraft's command names, replayed by write_xlsx too."""
     p = d.get("project") or {}
     title = p.get("title", "ใบประมาณราคา (BOQ)")
     rates = {**RATES, **(d.get("rates") or {})}
     out = []
+    ref = lambda name: sheet_ref(name, numbers)
 
     def cmd(command, **params):
         out.append((command, params))
@@ -286,7 +296,7 @@ def ops(d, blank=False):
     cmd("home.alignCenter", range="A11:F11")
     for i, name in enumerate(names):
         t, r = totals[name][0], 12 + i
-        put(f"A{r}", [[str(i + 1), name, f"='{name}'!F{t}", f"='{name}'!H{t}", f"=SUM(C{r},D{r})", f'=IF($E$16=0,"",E{r}/$E$16)']])
+        put(f"A{r}", [[str(i + 1), name, f"={ref(name)}!F{t}", f"={ref(name)}!H{t}", f"=SUM(C{r},D{r})", f'=IF($E$16=0,"",E{r}/$E$16)']])
     put("A16", [["", "รวมราคางานก่อสร้าง", "=SUM(C12:C15)", "=SUM(D12:D15)", "=SUM(E12:E15)", '=IF(E16=0,"",1)']])
     band("A16:F16", MINT, INK)
     put("B18", [["ค่าดำเนินการ", rates["overhead"], None, "=ROUND($E$16*C18,2)"], ["กำไรบริหารงาน", rates["profit"], None, "=ROUND($E$16*C19,2)"],
@@ -301,7 +311,7 @@ def ops(d, blank=False):
         put("E25", [[f"⚠ ยังไม่รวม {len(np_rows)} รายการที่ไม่มีราคา"]])
         cmd("home.fontColor", range="E25", color=AMBER)
     cmd("home.bold", range="B25:C25", on=True)
-    put("B26", [["มูลค่าที่ลูกค้าจัดหาเอง (ไม่รวมในยอด)", "=SUM(" + ",".join(f"'{n}'!F{totals[n][1]}" for n in names) + ")", "บาท"]])
+    put("B26", [["มูลค่าที่ลูกค้าจัดหาเอง (ไม่รวมในยอด)", "=SUM(" + ",".join(f"{ref(n)}!F{totals[n][1]}" for n in names) + ")", "บาท"]])
     notes = [] if blank else list(d.get("notes") or [])
     notes = ["เอกสารนี้เป็นใบประมาณราคาเบื้องต้นจากโมเดล 3 มิติ ปริมาณและราคาเป็นค่าประมาณ ยังไม่ผ่านการตรวจของวิศวกรหรือผู้ประมาณราคา (QS) "
              "ไม่ใช่ใบเสนอราคาและไม่ใช่เอกสารประกอบสัญญาจนกว่าผู้รับผิดชอบจะตรวจและลงนาม"] + notes
@@ -383,7 +393,7 @@ def ops(d, blank=False):
         cmd("sheet.tabColor", sheet=info_sheet, color=NAVY)
 
     # ---- แบ่งงวด and ตรวจก่อนจ่าย (scripts/instalments.py)
-    instalments.ops(SimpleNamespace(**globals()), cmd, put, band, header_block, index)
+    instalments.ops(SimpleNamespace(**{**globals(), "sheet_ref": ref}), cmd, put, band, header_block, index)
     cmd("sheet.activate", sheet="สรุปราคา")
     return out
 
@@ -620,7 +630,15 @@ def selftest():
         got = [(pay[f"C{r}"].value, pay[f"D{r}"].value) for r in range(27, 33)]
         assert got == [("='งานโครงสร้าง'!I11", 1), ("='งานสถาปัตยกรรม'!I7", 3), ("='งานสถาปัตยกรรม'!I8", 4), ("='งานสถาปัตยกรรม'!I9", 5),
                        ("='งานสุขาภิบาล'!I11", 4), ("='งานระบบไฟฟ้า'!I11", 7)], got
+        write_xlsx(ops(dw, numbers=True), x)   # the Numbers file: every sheet reference bare, in every tab
+        wb = load_workbook(x)
+        assert wb["สรุปราคา"]["C12"].value == "=งานโครงสร้าง!F13" and wb["แบ่งงวด"]["C5"].value == "=สรุปราคา!E22"
+        assert wb["แบ่งงวด"]["C28"].value == "=งานสถาปัตยกรรม!I7" and wb["ตรวจก่อนจ่าย"]["D14"].value == "=แบ่งงวด!H13"
+        assert not any("'" in str(c.value) for ws in wb for r in ws.iter_rows() for c in r if str(c.value).startswith("="))
         assert pay["C13"].value == "=SUMIF($D$27:$D$32,1,$C$27:$C$32)" and pay["C33"].value == "=SUM(C27:C32)"
+    assert all(sheet_ref(n) == f"'{n}'" for n in ("งานโครงสร้าง", "Struct", "งาน โครงสร้าง"))   # default: always quoted
+    assert [sheet_ref(n, True) for n in ("งานโครงสร้าง", "งาน โครงสร้าง", "งาน-ไฟฟ้า", "AB12", "rc", "true", "1งาน", "Struct")] == \
+        ["งานโครงสร้าง", "'งาน โครงสร้าง'", "'งาน-ไฟฟ้า'", "'AB12'", "'rc'", "'true'", "'1งาน'", "Struct"]
     kw = instalments.expected(dw, expected(dw), SimpleNamespace(**globals()))
     # brick 1,000 → 3 · plaster 1,600 + the sanitary sheet's 52,695 → 4 · tiling 1,500 + 750 → 5
     assert kw["work"][2:5] == [1000.0, 54295.0, 2250.0] and abs(sum(kw["share"]) - 1) < 1e-9, kw["work"]
@@ -633,8 +651,8 @@ def main(argv):
             stream.reconfigure(encoding="utf-8", errors="replace")
     if argv == ["--selftest"]:
         return selftest()
-    blank, force = "--blank" in argv, "--force" in argv
-    args = [a for a in argv if a not in ("--blank", "--force")]
+    blank, force, numbers = "--blank" in argv, "--force" in argv, "--numbers" in argv
+    args = [a for a in argv if a not in ("--blank", "--force", "--numbers")]
     opt = dict(zip(args[1::2], args[2::2]))
     if len(args) < 3 or len(args) % 2 == 0 or not opt or set(opt) - {"--out", "--jsonl"} or len(opt) != len(args) // 2:
         sys.exit(__doc__)
@@ -644,11 +662,17 @@ def main(argv):
             sys.exit(f"build_boq: {flag} ต้องเป็นไฟล์ {ext} และไม่ใช่ไฟล์ปริมาณเอง: {opt[flag]}")
     if "--out" in opt and os.path.exists(opt["--out"]) and not force:
         sys.exit(f"build_boq: มีไฟล์นี้อยู่แล้ว อาจมีราคาที่พิมพ์ไว้ ใช้ชื่อใหม่ หรือเติม --force ถ้าตั้งใจเขียนทับ: {opt['--out']}")
+    if numbers and "--jsonl" in opt:
+        sys.exit("build_boq: --numbers ใช้กับ --out เท่านั้น (GridCraft อ่านชื่อชีตแบบไฟล์ Numbers ไม่ได้)")
     try:
         with open(src, encoding="utf-8") as fh:
             d = json.load(fh)
         n = check(d)
-        op_list = ops(d, blank=blank)
+        # a quoted Thai name would still be dropped by Numbers, and its totals would go to 0 while the checks pass
+        quoted = [s["name"] for s in d["sheets"] if numbers and sheet_ref(s["name"], True).startswith("'")]
+        if quoted:
+            sys.exit(f"build_boq: ไฟล์สำหรับ Numbers ต้องใช้ชื่อชีตคำเดียว ไม่มีช่องว่างหรือเครื่องหมาย: {quoted}")
+        op_list = ops(d, blank=blank, numbers=numbers)
         e = expected(d)
     except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError) as err:
         sys.exit(f"build_boq: {args[0]}: {err}")

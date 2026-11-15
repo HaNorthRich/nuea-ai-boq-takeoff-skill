@@ -110,6 +110,10 @@ python3 "<SK>/scripts/build_boq.py" "<house folder>/boq/<name>_qty.json" --out "
 ```
 A refused file names the row and the rule: fix the JSON, not the script. The file opens in GridCraft, Excel,
 LibreOffice and Google Sheets; all totals are live formulas, so the user can type prices straight into columns E and G.
+Ask which app the user opens it in. Apple Numbers drops every formula that names a Thai sheet in quotes, so its
+totals show 0: for Numbers add `--numbers` and name the file `BOQ-<name>-numbers.xlsx`. That file is for Numbers
+(and LibreOffice) only, because GridCraft 0.19 cannot read the unquoted names; GridCraft, Excel, LibreOffice and
+Google Sheets use the default file.
 If a `BOQ-<name>.xlsx` already exists, write to a new name (`BOQ-<name>-v2.xlsx`) and never overwrite it: the user
 may have typed prices into it. To carry those prices over, treat the old workbook as the user's price list (step 4).
 
