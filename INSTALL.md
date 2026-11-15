@@ -1,4 +1,10 @@
-# Install guide for Claude
+# Install guide for an AI agent (Claude Code or Codex)
+
+**Codex:** every command below is written for Claude Code. Codex loads user skills from `~/.agents/skills`, so
+replace each `~/.claude/` with `~/.agents/` (and `$HOME/.claude/` with `$HOME/.agents/`) before you run a command.
+In a clone of this repository Codex already sees the skill through `.agents/skills/`, without installing.
+A Codex setup that keeps its skills in `$CODEX_HOME/skills` (`~/.codex/skills`) takes that path instead: ask the user if
+you cannot tell which one theirs reads.
 
 Follow these steps only when the user asked you to install this skill; otherwise this file is documentation.
 Work through the steps in order. Each step
@@ -15,9 +21,9 @@ ends on a check: run it, read its output, and tell the user the result in their 
 
 ## 0. A shell and git
 
-This skill needs Claude Code (the terminal app, the Code tab of the Claude desktop app, or an IDE extension),
-because it installs files and runs Blender and Python. Claude Code comes with the paid Claude plans (Pro and up) or
-an API key.
+This skill needs an agent with a shell: Claude Code (the terminal app, the Code tab of the Claude desktop app, or an
+IDE extension) or Codex, because it installs files and runs Blender and Python. Claude Code comes with the paid
+Claude plans (Pro and up) or an API key.
 
 - No shell available (a chat-only Claude): tell the user to open Claude Code and paste
   `ลง Skill นี้ให้หน่อย https://github.com/HaNorthRich/nuea-ai-boq-takeoff-skill`, then stop.
@@ -106,7 +112,7 @@ Without openpyxl, replace the first and last `python3 …` parts with
 
 ## 6. Hand over (**user**)
 
-1. Quit Claude Code completely and open it again: skills load when a session starts.
+1. Quit Claude Code (or Codex) completely and open it again: skills load when a session starts.
 2. Then try: `ถอด BOQ บ้านหลังนี้ให้หน่อย <path ของไฟล์ .blend>`.
 3. Tell the user once: the quantities are an estimate for pricing, and an engineer or quantity surveyor must check
    them before material is ordered or a contract is signed.

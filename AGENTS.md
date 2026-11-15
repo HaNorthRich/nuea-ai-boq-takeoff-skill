@@ -1,23 +1,30 @@
 # For an AI agent that opened this repository
 
-This repository ships one Claude Code skill: the folder `nuea-ai-boq-takeoff/`. Everything else is documentation for
-people. Nothing builds or installs from the repository root. Claude Code loads the skill only from
-`~/.claude/skills/nuea-ai-boq-takeoff`, so a clone anywhere else is a download, not an install. The user most
-likely writes Thai: reply in their language.
+This repository ships one agent skill in the SKILL.md format: the folder `nuea-ai-boq-takeoff/`. Everything else is
+documentation for people. Nothing builds from the repository root. The user most likely writes Thai: reply in their
+language.
+
+Where the skill loads from:
+
+| Agent | Installed (every folder) | Inside this clone |
+|---|---|---|
+| Claude Code | `~/.claude/skills/nuea-ai-boq-takeoff` | not loaded until installed |
+| Codex | `~/.agents/skills/nuea-ai-boq-takeoff` (or `~/.codex/skills/…` where that setup keeps skills) | already loaded through `.agents/skills/nuea-ai-boq-takeoff`, a link to the skill folder (a Windows checkout without symlinks: install instead) |
+| any other agent | — | read [SKILL.md](nuea-ai-boq-takeoff/SKILL.md) and follow it, with `nuea-ai-boq-takeoff/` as the skill folder |
 
 ## What the user wants → where to go
 
 | The user | Go to |
 |---|---|
-| asks to install | [INSTALL.md](INSTALL.md), every step in order. It asks before it installs anything |
+| asks to install | [INSTALL.md](INSTALL.md), every step in order. It asks before it installs anything. Codex: the install path is `~/.agents/skills`, as INSTALL.md's first lines say |
 | has cloned the repo and not said what they want | ask whether they want the skill installed, and what they want to do with it |
 | asks to update | INSTALL.md step 3, the update path: the old copy is backed up, then replaced |
-| has a BOQ from an older version and wants the instalment tabs (แบ่งงวด, ตรวจก่อนจ่าย) | after install and a restart of Claude Code: rebuild from their `<house>/boq/<name>_qty.json` to a **new** file name, as in [SKILL.md](nuea-ai-boq-takeoff/SKILL.md) step 5. If they typed prices into the old `.xlsx`, carry them over as their price list (step 4) |
-| wants a take-off of a house model | after install and a restart: the skill, [SKILL.md](nuea-ai-boq-takeoff/SKILL.md) |
+| has a BOQ from an older version and wants the instalment tabs (แบ่งงวด, ตรวจก่อนจ่าย) | after install and a restart of the agent (Codex in this clone: right away): rebuild from their `<house>/boq/<name>_qty.json` to a **new** file name, as in [SKILL.md](nuea-ai-boq-takeoff/SKILL.md) step 5. If they typed prices into the old `.xlsx`, carry them over as their price list (step 4) |
+| wants a take-off of a house model | after install and a restart (Codex in this clone: right away): the skill, [SKILL.md](nuea-ai-boq-takeoff/SKILL.md) |
 | opens spreadsheets in Apple Numbers | build with `--numbers` (SKILL.md step 5): the default file shows every total as 0 in Numbers |
-| has no Claude Code and wants the spreadsheet | the files in `nuea-ai-boq-takeoff/examples/`: they type prices into columns E and G |
+| has no agent and wants the spreadsheet | the files in `nuea-ai-boq-takeoff/examples/`: they type prices into columns E and G |
 
-After an install or update, tell the user to quit Claude Code and open it again: a skill loads when a session starts.
+After an install or update, tell the user to quit the agent (Claude Code or Codex) and open it again: a skill loads when a session starts.
 
 ## What each part needs
 
