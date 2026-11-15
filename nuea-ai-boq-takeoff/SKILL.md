@@ -2,9 +2,9 @@
 name: nuea-ai-boq-takeoff
 description: >-
   ถอดปริมาณงานก่อสร้าง (BOQ) ของบ้านจากโมเดล Blender ทีละหมวดงาน: วัดโมเดลแบบ headless · เรียงเป็นแถว BOQ พร้อมที่มาของตัวเลข ·
-  สร้างไฟล์ .xlsx ที่มีสูตรรวมราคา สรุปราคา BAHTTEXT และกราฟ เปิดได้ใน GridCraft (ฟรี) Excel LibreOffice หรือ Google Sheets ·
+  สร้างไฟล์ .xlsx ที่มีสูตรรวมราคา สรุปราคา BAHTTEXT กราฟ แท็บแบ่งงวดเงินจ้างตามมูลค่างาน และเช็กลิสต์ตรวจก่อนจ่าย เปิดได้ใน GridCraft (ฟรี) Excel LibreOffice หรือ Google Sheets ·
   หรือให้ GridCraft รันชุดคำสั่งเอง Triggers: 'ถอด BOQ', 'ถอดปริมาณจากโมเดล', 'ถอดแบบบ้าน', 'take-off', 'ทำ BOQ จาก Blender',
-  'BOQ ลง GridCraft', 'BOQ เป็น Excel', quantity take-off from a Blender house model
+  'BOQ ลง GridCraft', 'BOQ เป็น Excel', 'แบ่งงวดจาก BOQ', 'ตารางงวดงาน', 'เพิ่มแท็บแบ่งงวด', quantity take-off from a Blender house model
 ---
 
 # nuea.ai BOQ Take-off
@@ -33,7 +33,8 @@ quantity spec per stage beside the `.blend`. This skill reads that mark, and the
 | File | What |
 |---|---|
 | `scripts/blend_takeoff.py` | Measures a saved `.blend` headless and read-only: which kind of model it is (`## Source`), walls (net area, exterior share), openings, roof planes and edges, steel and rebar members by section, slabs, ceilings, structure volumes and piece counts, fixtures. `--selftest` |
-| `scripts/build_boq.py` | Quantity file → `.xlsx` (openpyxl) or a GridCraft command script (`.jsonl`). Checks the file first and prints the totals the workbook must show. `--selftest` |
+| `scripts/build_boq.py` | Quantity file → `.xlsx` (openpyxl) or a GridCraft command script (`.jsonl`). Checks the file first and prints the totals and instalments the workbook must show. `--selftest` |
+| `scripts/instalments.py` | The แบ่งงวด and ตรวจก่อนจ่าย tabs `build_boq.py` adds: 7 instalments from the BOQ's own totals, the work-to-instalment table, the checklist |
 | `references/takeoff-rules.md` | Per BOQ section: which measure, which formula, rounding, waste. Read in step 3 |
 | `references/qty-format.md` | The quantity file format and what the workbook computes. Read in step 3 |
 | `examples/ep7_house_qty.json` | A full single-storey house, 153 rows, prices left empty. Copy its sections as the row list to start from |
@@ -109,6 +110,22 @@ python3 "<SK>/scripts/build_boq.py" "<house folder>/boq/<name>_qty.json" --out "
 ```
 A refused file names the row and the rule: fix the JSON, not the script. The file opens in GridCraft, Excel,
 LibreOffice and Google Sheets; all totals are live formulas, so the user can type prices straight into columns E and G.
+If a `BOQ-<name>.xlsx` already exists, write to a new name (`BOQ-<name>-v2.xlsx`) and never overwrite it: the user
+may have typed prices into it. To carry those prices over, treat the old workbook as the user's price list (step 4).
+
+The workbook also has two tabs after สรุปราคา (`scripts/instalments.py`):
+- **แบ่งงวด**: an advance (recovered in instalment 1), 7 instalments in building order (footings → roof → brick →
+  plaster and pipes → ceilings and tiles → paint and doors → fixtures and electrical), retention held from every
+  instalment, paid-to-date against the planned work-to-date with a check per row, and a line chart. The check compares
+  the plan, not the site: never tell the user a ✓ means the work is done or safe to pay. Below it, a table puts each
+  BOQ section (wall items one by one: brick, plaster, tiling) in an instalment by its name. A section the rules cannot
+  place goes to instalment 4 with a `⚠` note, and so does every section of a chapter sheet whose name has none of
+  โครงสร้าง สถาปัตย สุขาภิบาล ไฟฟ้า: tell the user which ones and ask where they belong. The user changes
+  the yellow cells (advance %, retention %, months, the instalment of any row) and every amount follows.
+- **ตรวจก่อนจ่าย**: what to check before paying each instalment, with each one's payment pulled from แบ่งงวด.
+
+These are a worked example from the BOQ, not a contract term: the number of instalments, the percentages and the
+months are whatever the owner and builder agree. Never call them standard, fair by rule or legally required.
 
 GridCraft without openpyxl, or when the user wants GridCraft itself to write the file:
 ```bash
@@ -130,14 +147,16 @@ the user to close the app and run `claude mcp remove gridcraft-app`.
 (สรุปราคา C12:E15 and E22) with whatever can calculate it: `gridcraft-cli cat "<file>" --sheet สรุปราคา --range
 A12:F26`, or LibreOffice headless (`soffice --headless --convert-to xlsx --outdir <tmp> <file>`, then read the
 copy's values), or ask the user to open the file and read E22. Done when they match to the satang, no cell shows an
-error, and every row with a quantity has a note. Known: LibreOffice shows `#NAME?` in the Thai-words cell
+error, and every row with a quantity has a note. In a priced BOQ, also read แบ่งงวด E13:H19 (`--range A11:K22`): each
+instalment's amount and payment match the printed lines, and K22 shows `✓ ครบ`. Known: LibreOffice shows `#NAME?` in the Thai-words cell
 (`BAHTTEXT`); GridCraft and Excel compute it. GridCraft 0.17.0 could not export Thai text to PDF: to print, open the
 `.xlsx` in Excel or Google Sheets unless a newer GridCraft has fixed it.
 
 ### 7. Report
 Path of the workbook, the kind of model (`## Source`), number of rows, total and บาท/ตร.ม. (or "ยังไม่มีราคา n แถว"), price sources, the `⚠` rows
 with the question each one needs answered, rows left out on purpose, things that have no row, what is excluded
-(fence, landscape, air conditioning, utility meters, …), and, as the last lines of the report, in the user's
+(fence, landscape, air conditioning, utility meters, …), each instalment's share of the work and the sections placed
+with `⚠` in แบ่งงวด, and, as the last lines of the report, in the user's
 language: the quantities and totals are an estimate from the model and may be wrong; the skill did not check
 structural adequacy and structural sizes are as drawn; a licensed engineer or QS must check them before ordering,
 quoting or signing. Do not describe the workbook as checked, certified, accurate or ready to order: the step 6

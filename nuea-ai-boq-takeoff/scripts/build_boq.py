@@ -4,6 +4,7 @@
     python3 build_boq.py <qty.json> --out BOQ.xlsx        # opens in GridCraft, Excel, LibreOffice, Google Sheets
     python3 build_boq.py <qty.json> --jsonl boq.jsonl     # then: gridcraft-cli run --script boq.jsonl --out BOQ.xlsx
     python3 build_boq.py <qty.json> --out T.xlsx --blank  # same rows, no quantities or prices (an empty template)
+    An existing --out file is refused (the user may have typed prices into it); add --force to replace it.
     python3 build_boq.py --selftest
 
 Prints the totals computed in Python; the workbook's สรุปราคา sheet must show the same numbers.
@@ -14,7 +15,12 @@ import math
 import os
 import re
 import sys
+from types import SimpleNamespace
 from decimal import Decimal, ROUND_HALF_UP
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # python3 -I leaves the script's folder off the path
+import instalments
+sys.path.pop(0)   # later imports (copy, openpyxl) must not look in this folder first
 
 NAVY, GREEN, SAND, MINT, INK, GREY, AMBER, MUTED = "#1F3A5F", "#2E5E4E", "#F2E6CF", "#E3F0E8", "#3B2F1E", "#D0D5DB", "#B45309", "#5B6470"
 MONEY = "#,##0.00"
@@ -22,7 +28,7 @@ MONEY = "#,##0.00"
 FONT = {"darwin": "Sukhumvit Set", "win32": "Leelawadee UI"}.get(sys.platform, "Noto Sans Thai")
 CUSTOMER = "ลูกค้า"   # a row with this in the supplier column is priced but left out of the total
 RATES = {"overhead": 0.05, "profit": 0.10, "vat": 0.07}   # sample defaults: set your own in the file's "rates"
-RESERVED = ("สรุปราคา", "ข้อมูลโครงการ")
+RESERVED = ("สรุปราคา", "ข้อมูลโครงการ", *instalments.SHEETS)
 FORMULA = re.compile("[\\s\u200b-\u200f\u2060\ufeff\u00ad\\x00-\\x1f]*(=|\\+|@|-(?=\\S))")   # what a spreadsheet may read as a formula
 HEAD = ["ลำดับ", "รายการ", "ปริมาณ", "หน่วย", "ราคาวัสดุ\n(บาท/หน่วย)", "รวมค่าวัสดุ\n(บาท)", "ค่าแรง\n(บาท/หน่วย)",
         "รวมค่าแรง\n(บาท)", "รวมทั้งสิ้น\n(บาท)", "หมายเหตุ · ที่มาของตัวเลข", "ผู้จัดหา"]
@@ -199,11 +205,12 @@ def ops(d, blank=False):
     names = [s["name"] for s in d["sheets"]]
 
     cmd("sheet.rename", name=info_sheet if has_info else "สรุปราคา")
-    for i, name in enumerate((["สรุปราคา"] if has_info else []) + names):
+    for i, name in enumerate((["สรุปราคา"] if has_info else []) + list(instalments.SHEETS) + names):
         cmd("home.insertSheet", name=name, before=i + 1 if has_info else i + 2)
 
     totals = {}   # sheet → (row of the sheet total, row of the customer-supplied value)
-    for sheet in d["sheets"]:
+    index = []    # per section: (sheet no, sheet, code, name, total row, [(item label, row)]) for the แบ่งงวด tab
+    for no, sheet in enumerate(d["sheets"]):
         name = sheet["name"]
         cmd("sheet.activate", sheet=name)
         header_block(sheet["title"], "K")
@@ -220,6 +227,7 @@ def ops(d, blank=False):
             band(f"A{r}:K{r}", SAND, INK)
             r += 1
             a = r
+            items = [(row[0], a + i) for i, row in enumerate(sec["rows"])]
             for row in sec["rows"]:
                 lab, q, u, e, g, note, sup = (list(row) + [None] * 7)[:7]
                 if blank:
@@ -237,6 +245,7 @@ def ops(d, blank=False):
             band(f"A{r}:K{r}", MINT, INK)
             cmd("home.borders", range=f"A{r}:K{r}", preset="top", style="thin")
             sec_totals.append(r)
+            index.append((no, name, code, sname, r, items))
             r += 2
         last_item = r - 1
         s_sum = lambda col: "=SUM(" + ",".join(f"{col}{t}" for t in sec_totals) + ")"
@@ -372,7 +381,10 @@ def ops(d, blank=False):
         cmd("pageLayout.scaleToFit", width=1)
         cmd("view.gridlines", on=False)
         cmd("sheet.tabColor", sheet=info_sheet, color=NAVY)
-        cmd("sheet.activate", sheet="สรุปราคา")
+
+    # ---- แบ่งงวด and ตรวจก่อนจ่าย (scripts/instalments.py)
+    instalments.ops(SimpleNamespace(**globals()), cmd, put, band, header_block, index)
+    cmd("sheet.activate", sheet="สรุปราคา")
     return out
 
 
@@ -386,7 +398,7 @@ def write_xlsx(op_list, path):
     """Replay the commands with openpyxl. An unknown command is an error, so the two outputs cannot drift apart."""
     from copy import copy
     from openpyxl import Workbook
-    from openpyxl.chart import DoughnutChart, Reference
+    from openpyxl.chart import DoughnutChart, LineChart, Reference
     from openpyxl.styles import Alignment, Border, PatternFill, Side
     from openpyxl.utils import get_column_letter, range_boundaries
     from openpyxl.utils.cell import column_index_from_string
@@ -486,9 +498,12 @@ def write_xlsx(op_list, path):
             ws.print_title_rows = p["rows"]
         elif command == "insert.chart":
             c1, ra, c2, rb = range_boundaries(p["range"])
-            ch = DoughnutChart()
+            ch = {"doughnut": DoughnutChart, "line": LineChart}[p["type"]]()
             ch.title = p["title"]
-            ch.add_data(Reference(ws, min_col=c2, min_row=ra, max_row=rb), titles_from_data=True)
+            ch.add_data(Reference(ws, min_col=c1 + 1 if p["type"] == "line" else c2, max_col=c2, min_row=ra, max_row=rb), titles_from_data=True)
+            if p["type"] == "line":
+                ch.y_axis.number_format, ch.y_axis.scaling.min = "0%", 0
+                ch.x_axis.delete = ch.y_axis.delete = False   # openpyxl 3.1 hides both axes unless told
             ch.set_categories(Reference(ws, min_col=c1, min_row=ra + 1, max_row=rb))
             ch.width, ch.height = p["width"] / 37.8, p["height"] / 37.8   # px → cm
             ws.add_chart(ch, p["at"])
@@ -543,13 +558,19 @@ def selftest():
         write_xlsx(ops(d), x)
         write_jsonl(ops(d), j)
         wb = load_workbook(x)
-        assert wb.sheetnames == ["สรุปราคา", "งานโครงสร้าง", "งานสถาปัตยกรรม", "งานสุขาภิบาล", "งานระบบไฟฟ้า"], wb.sheetnames
+        assert wb.sheetnames == ["สรุปราคา", "แบ่งงวด", "ตรวจก่อนจ่าย", "งานโครงสร้าง", "งานสถาปัตยกรรม", "งานสุขาภิบาล", "งานระบบไฟฟ้า"], wb.sheetnames
         ws = wb["งานโครงสร้าง"]
         assert ws["A6"].value == "1.10" and ws["C7"].value == 4.5 and ws["F7"].value.startswith("=IF($K7="), (ws["A6"].value, ws["F7"].value)
         assert ws["F11"].value == "=SUM(F7:F10)" and ws["K9"].value == CUSTOMER and ws["A5"].fill.fgColor.rgb == "FF2E5E4E"
         s = wb["สรุปราคา"]
         assert s["C12"].value == "='งานโครงสร้าง'!F13" and s["E22"].value == "=E20+E21" and s["C23"].value == "=BAHTTEXT(E22)"
         assert len(s._charts) == 1 and s["E25"].value.startswith("⚠ ยังไม่รวม 4")
+        pay = wb["แบ่งงวด"]   # mapping rows from 27: one per section here; the architecture one has no keyword → งวด 4 with a warning
+        assert pay["C5"].value == "='สรุปราคา'!E22" and pay["C13"].value == "=SUMIF($D$27:$D$30,1,$C$27:$C$30)", pay["C13"].value
+        assert [pay[f"D{r}"].value for r in range(27, 31)] == [1, 4, 4, 7] and pay["C28"].value == "='งานสถาปัตยกรรม'!I11"
+        assert pay["E28"].value == instalments.WARN and pay["E19"].value == "=ROUND($C$5*J19-SUM(E13:E18),2)" and len(pay._charts) == 1
+        chk = wb["ตรวจก่อนจ่าย"]
+        assert chk["A6"].value == "ก่อนจ่ายทุกงวด" and chk["B14"].value == "='แบ่งงวด'!B13" and chk["D14"].value == "='แบ่งงวด'!H13", chk["B14"].value
         lines = [json.loads(l) for l in open(j, encoding="utf-8")]
         assert lines[0] == {"command": "sheet.rename", "params": {"name": "สรุปราคา"}} and len(lines) == len(ops(d))
         d2 = {**d, "facts": [["ฐานราก", "14 หลุม"]], "key": [["คอนกรีตรวม", 24.81, "ลบ.ม.", "ฐาน 4.22"]],
@@ -557,7 +578,7 @@ def selftest():
         assert check(d2) == 16
         write_xlsx(ops(d2), x)
         wb = load_workbook(x)
-        assert wb.sheetnames[0] == "สรุปราคา" and wb.sheetnames[-1] == "ข้อมูลโครงการ" and len(wb.sheetnames) == 6, wb.sheetnames
+        assert wb.sheetnames[:3] == ["สรุปราคา", "แบ่งงวด", "ตรวจก่อนจ่าย"] and wb.sheetnames[-1] == "ข้อมูลโครงการ" and len(wb.sheetnames) == 8, wb.sheetnames
         info = wb["ข้อมูลโครงการ"]
         assert info["A6"].value == "ฐานราก" and info["B10"].value == 24.81 and info["F14"].value == "=ROUND(C14*E14,2)", [info["A6"].value, info["B10"].value, info["F14"].value]
         write_xlsx(ops(d2, blank=True), x)
@@ -565,6 +586,44 @@ def selftest():
         ws = wb["งานโครงสร้าง"]
         assert ws["C7"].value is None and ws["E7"].value is None and ws["B7"].value == "  คอนกรีต St.240 ksc"
         assert "ข้อมูลโครงการ" not in wb.sheetnames, wb.sheetnames   # a blank template carries no house data
+    # instalments: keyword rules on the example house's sections, then the payment rules on the test file
+    st = instalments.stage_of
+    assert [st(0, n)[0] for n in ("งานฐานราก", "งานพื้นชั้นที่ 1", "งานโครงหลังคาและวัสดุมุงหลังคา", "งานโรงรถ")] == [1, 1, 2, 2]
+    assert [st(1, n)[0] for n in ("งานพื้นและตกแต่งชั้นที่ 1", "งานฝ้าเพดานชั้นที่ 1", "งานสี", "งานประตู-หน้าต่าง", "งานสุขภัณฑ์",
+                                  "งานเบ็ดเตล็ด", "งานตกแต่งภายนอก (จากโมเดล 3D ตัดออกได้)")] == [5, 5, 6, 6, 7, 7, 4]
+    wall = "งานผนังและตกแต่งชั้นที่ 1"
+    assert [st(1, wall, i)[0] for i in ("ผนังก่ออิฐมอญ (ค่าแรง)", "ผนังฉาบเรียบ (ค่าแรง)", "ผนังกรุกระเบื้อง P2 30×60", "งานเซี้ยม",
+                                        "งานเสาเอ็นและคานทับหลัง ค.ส.ล.", "ปูนกาว", "อิฐมอญ", "ปูนก่อ สำเร็จรูป", "ปูนฉาบ สำเร็จรูป")] == [3, 4, 5, 4, 3, 5, 3, 3, 4]
+    assert st(1, wall, "อะไรสักอย่าง") == (4, instalments.WARN) and st(2, "x") == (4, "") and st(3, "x") == (7, "")
+    assert st(1, wall, "ฉาบผนังก่ออิฐ")[0] == 4 and st(1, wall, "ทาน้ำยาก่อนฉาบ")[0] == 4   # "ก่อ" inside "ก่อน"
+    assert [instalments.kind(n) for n in ("งานโครงสร้าง", "งานสถาปัตยกรรม", "งานสุขาภิบาล", "งานระบบไฟฟ้า", "งานอื่น")] == [0, 1, 2, 3, None]
+    assert st(None, "งานฐานราก") == (4, instalments.WARN)   # a chapter named outside KINDS is placed by hand, never by its position
+    k = instalments.expected(d, e, SimpleNamespace(**globals()))
+    assert abs(sum(k["share"]) - 1) < 1e-9 and r2(sum(k["amount"])) == e["total"], k
+    # each sheet's 52,695 of work: structure → 1, architecture + sanitary → 4, electrical → 7
+    assert k["work"] == [52695.0, 0, 0, 105390.0, 0, 0, 52695.0] and k["advance"] == 12968.24, k
+    paid, work = k["advance"], 0   # the sheet's จ่ายสะสม starts from the advance too
+    for sh, pd in zip(k["share"], k["paid"]):
+        paid, work = paid + pd, work + sh * e["total"]
+        assert paid <= work + 0.005, (paid, work)   # never paid ahead of the work done
+    assert r2(paid + sum(k["retention"])) == e["total"]
+    z = instalments.expected(d2, expected({**d2, "sheets": [{**sh, "sections": [{**sec, "rows": [r[:3] for r in sec["rows"]]} for sec in sh["sections"]]} for sh in d2["sheets"]]}), SimpleNamespace(**globals()))
+    assert z["amount"] == [0.0] * 7 and z["share"] == [0] * 7 and z["advance"] == 0   # an unpriced BOQ: zeros, no division by zero
+    # a wall section: one mapping row per item, each to its own instalment, and the rows after it shift down
+    dw = {**d, "sheets": [d["sheets"][0], {**d["sheets"][1], "sections": [{"code": "2.2", "name": wall, "rows": [
+        row("ผนังก่ออิฐมอญ", 10, "ตร.ม.", None, 100, ""), row("ผนังฉาบเรียบ", 20, "ตร.ม.", None, 80, ""),
+        row("ผนังกรุกระเบื้อง", 5, "ตร.ม.", 300, 150, "")]}]}] + d["sheets"][2:]}
+    with tempfile.TemporaryDirectory() as tmp:
+        x = os.path.join(tmp, "w.xlsx")
+        write_xlsx(ops(dw), x)
+        pay = load_workbook(x)["แบ่งงวด"]
+        got = [(pay[f"C{r}"].value, pay[f"D{r}"].value) for r in range(27, 33)]
+        assert got == [("='งานโครงสร้าง'!I11", 1), ("='งานสถาปัตยกรรม'!I7", 3), ("='งานสถาปัตยกรรม'!I8", 4), ("='งานสถาปัตยกรรม'!I9", 5),
+                       ("='งานสุขาภิบาล'!I11", 4), ("='งานระบบไฟฟ้า'!I11", 7)], got
+        assert pay["C13"].value == "=SUMIF($D$27:$D$32,1,$C$27:$C$32)" and pay["C33"].value == "=SUM(C27:C32)"
+    kw = instalments.expected(dw, expected(dw), SimpleNamespace(**globals()))
+    # brick 1,000 → 3 · plaster 1,600 + the sanitary sheet's 52,695 → 4 · tiling 1,500 + 750 → 5
+    assert kw["work"][2:5] == [1000.0, 54295.0, 2250.0] and abs(sum(kw["share"]) - 1) < 1e-9, kw["work"]
     print("selftest ok")
 
 
@@ -574,8 +633,8 @@ def main(argv):
             stream.reconfigure(encoding="utf-8", errors="replace")
     if argv == ["--selftest"]:
         return selftest()
-    blank = "--blank" in argv
-    args = [a for a in argv if a != "--blank"]
+    blank, force = "--blank" in argv, "--force" in argv
+    args = [a for a in argv if a not in ("--blank", "--force")]
     opt = dict(zip(args[1::2], args[2::2]))
     if len(args) < 3 or len(args) % 2 == 0 or not opt or set(opt) - {"--out", "--jsonl"} or len(opt) != len(args) // 2:
         sys.exit(__doc__)
@@ -583,6 +642,8 @@ def main(argv):
     for flag, ext in (("--out", ".xlsx"), ("--jsonl", ".jsonl")):
         if flag in opt and (not opt[flag].lower().endswith(ext) or os.path.abspath(opt[flag]) == src):
             sys.exit(f"build_boq: {flag} ต้องเป็นไฟล์ {ext} และไม่ใช่ไฟล์ปริมาณเอง: {opt[flag]}")
+    if "--out" in opt and os.path.exists(opt["--out"]) and not force:
+        sys.exit(f"build_boq: มีไฟล์นี้อยู่แล้ว อาจมีราคาที่พิมพ์ไว้ ใช้ชื่อใหม่ หรือเติม --force ถ้าตั้งใจเขียนทับ: {opt['--out']}")
     try:
         with open(src, encoding="utf-8") as fh:
             d = json.load(fh)
@@ -607,6 +668,10 @@ def main(argv):
         for sh in e["sheets"]:
             print(f'  {sh["name"]}: วัสดุ {sh["material"]:,.2f} · ค่าแรง {sh["labour"]:,.2f} · ลูกค้าจัดหา {sh["customer"]:,.2f}')
         print(f'  รวมงานก่อสร้าง {e["subtotal"]:,.2f} · รวมทั้งสิ้น {e["total"]:,.2f} บาท · {e["per_m2"]:,} บาท/ตร.ม.')
+        k = instalments.expected(d, e, SimpleNamespace(**globals()))
+        print("  แบ่งงวด (ล่วงหน้าและเงินประกัน 5% ตามค่าตั้งต้น): ล่วงหน้า " + f'{k["advance"]:,.2f}')
+        for i, (sh, a, pd) in enumerate(zip(k["share"], k["amount"], k["paid"]), 1):
+            print(f"    งวด {i}: {sh:.1%} ของงาน · มูลค่างวด {a:,.2f} · จ่ายจริง {pd:,.2f}")
 
 
 if __name__ == "__main__":

@@ -57,4 +57,10 @@ One JSON file per house. `build_boq.py` reads it, checks it, and builds the work
 
 Per row: รวมค่าวัสดุ = ROUND(ปริมาณ × ราคาวัสดุ, 2), รวมค่าแรง = ROUND(ปริมาณ × ค่าแรง, 2). Per section and per sheet: sums.
 สรุปราคา: the four sheet totals, + ค่าดำเนินการ, + กำไร, + VAT, the total in Thai words (`BAHTTEXT`), and บาท/ตร.ม.
-`build_boq.py` prints the same totals computed in Python; the two must agree to the satang.
+แบ่งงวด: per instalment, SUMIF of the work-to-instalment table (each row links to a section total, or to one wall item);
+% of work = that sum / สรุปราคา E16; amount = ROUND(% × E22, 2), the last instalment taking the rounding left over;
+retention = ROUND(amount × retention %, 2); the advance = ROUND(E22 × advance %, 2), taken back in instalment 1.
+The section names decide the default instalment (`instalments.stage_of`), so keep the usual Thai names (งานฐานราก,
+งานผนัง…, งานสี…), and the words โครงสร้าง สถาปัตย สุขาภิบาล ไฟฟ้า in the sheet names: a sheet named without
+them gets every section in instalment 4 with a `⚠`.
+`build_boq.py` prints the same totals and instalments computed in Python; the two must agree to the satang.
