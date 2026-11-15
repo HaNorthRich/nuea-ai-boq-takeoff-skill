@@ -165,7 +165,7 @@ def expected(d, e, b):
 def ops(b, cmd, put, band, header_block, index):
     """Append the two tabs' commands through build_boq.ops's own helpers (b is the build_boq module)."""
     NAVY, GREEN, SAND, MINT, INK, GREY, AMBER, MUTED, MONEY, font = b.NAVY, b.GREEN, b.SAND, b.MINT, b.INK, b.GREY, b.AMBER, b.MUTED, b.MONEY, b.FONT
-    YELLOW, PEACH = "#FFF4C2", "#FDE7DF"
+    YELLOW, INPUT, OK = b.YELLOW, b.INPUT, b.OK
     rows = links(index)
     m0 = 27                            # first mapping row
     m1 = m0 + len(rows) - 1
@@ -181,8 +181,16 @@ def ops(b, cmd, put, band, header_block, index):
                ["คืนเงินประกันหลังรับมอบ (เดือน)", None, SAMPLE["months"]]])
     cmd("home.bold", range="A5:A9", on=True)
     cmd("home.fontColor", range="A5:A9", color=NAVY)
-    cmd("home.fillColor", range="C5", color=YELLOW)
-    cmd("home.fillColor", range="C7:C9", color=YELLOW)
+    cmd("home.fillColor", range="C5", color=INPUT)
+    cmd("home.fillColor", range="C7:C9", color=INPUT)
+    # the table's own check, where the eye lands first: a pretty sheet nobody can verify earns no trust
+    # a total that adds up is not enough: one instalment paid ahead of the work or below zero must show here too
+    put("E5", [["สถานะของตาราง"], [f'=IF(COUNTIF(K{S}:K{E},"⚠*")>0,"⚠ มีงวดที่ต้องดู: ดูคอลัมน์ตรวจตามแผน",K{E + 3})']])
+    cmd("home.mergeAcross", range="E5:K6")
+    cmd("home.fillColor", range="E5:K6", color=MINT)
+    cmd("home.fontColor", range="E5", color=MUTED)
+    cmd("home.fontSize", range="E6", size=16)
+    cmd("home.bold", range="E6", on=True)
     put("A11", [["งวด", "จ่ายเมื่องานนี้เสร็จและตรวจแล้ว", "มูลค่างานจาก BOQ", "% ของงาน", "มูลค่างวด (ตามราคาสัญญา)",
                  "หักเงินประกัน", "หักคืนเงินล่วงหน้า", "จ่ายจริงงวดนี้", "จ่ายสะสม", "งานสะสมตามแผน", "ตรวจตามแผน"]])
     band("A11:K11", GREEN)
@@ -216,22 +224,37 @@ def ops(b, cmd, put, band, header_block, index):
     cmd("home.numberFormat", range=f"E12:H{E + 3}", code=MONEY)
     cmd("home.numberFormat", range=f"D12:D{E + 1}", code="0.0%")
     cmd("home.numberFormat", range=f"I12:J{E + 2}", code="0.0%")
-    cmd("home.fillColor", range=f"H12:H{E + 2}", color=PEACH)
+    cmd("home.fillColor", range=f"H12:H{E + 2}", color=MINT)
+    cmd("home.fillColor", range=f"A{S}:A{E}", color=YELLOW)   # the instalment number, as the clip shows it
+    cmd("home.bold", range=f"A{S}:A{E}", on=True)
+    cmd("home.fontColor", range=f"K{S}:K{E}", color=OK)
     cmd("home.bold", range=f"H12:H{E + 2}", on=True)
-    cmd("home.borders", range=f"A11:K{E + 3}", preset="all", style="thin", color=GREY)
+    cmd("home.borders", range=f"A11:K{E + 3}", preset="insideHorizontal", style="thin", color=GREY)
+    # timeline: one column per instalment, yellow on the row of that instalment, charcoal for the work done before it
+    put("M10", [["ไทม์ไลน์ · เหลือง = งวดนี้ · ดำ = งานที่เสร็จก่อนหน้า"]])
+    cmd("home.fontColor", range="M10", color=MUTED)
+    put("M11", [list(range(1, 8))])
+    cmd("home.fillColor", range="M11:S11", color=YELLOW)
+    cmd("home.bold", range="M11:S11", on=True)
+    cmd("home.alignCenter", range="M11:S11")
+    for r in range(S, E + 1):
+        n = r - S + 1
+        if n > 1:
+            cmd("home.fillColor", range=f"M{r}:{'MNOPQRS'[n - 2]}{r}", color=INK)
+        cmd("home.fillColor", range=f"{'MNOPQRS'[n - 1]}{r}", color=YELLOW)
     cmd("home.bold", range=f"K{S}:K{E + 3}", on=True)
     # chart: cumulative paid against cumulative work
-    put("M11", [["งวด", "งานสะสมตามแผน", "จ่ายสะสม"]] + [[f"=A{r}", f"=J{r}", f"=I{r}"] for r in range(12, E + 1)])
-    band("M11:O11", SAND, INK)
-    cmd("home.numberFormat", range=f"N12:O{E}", code="0%")
-    cmd("insert.chart", range=f"M11:O{E}", type="line", title="จ่ายสะสม เทียบ งานสะสมตามแผน", at="M22", width=520, height=300)
+    put("U11", [["งวด", "งานสะสมตามแผน", "จ่ายสะสม"]] + [[f"=A{r}", f"=J{r}", f"=I{r}"] for r in range(12, E + 1)])
+    band("U11:W11", SAND, INK)
+    cmd("home.numberFormat", range=f"V12:W{E}", code="0%")
+    cmd("insert.chart", range=f"U11:W{E}", type="line", title="จ่ายสะสม เทียบ งานสะสมตามแผน", at="U22", width=520, height=300)
 
     put(f"A{m0 - 2}", [["ตารางจับคู่: งานใน BOQ อยู่งวดไหน (แก้เลขงวด 1–7 ในช่องสีเหลืองได้ ยอดทุกงวดเปลี่ยนตาม)"]])
     band(f"A{m0 - 2}:K{m0 - 2}", NAVY)
     put(f"A{m0 - 1}", [["หมวด", "งานใน BOQ", "มูลค่างาน (บาท)", "งวด", "หมายเหตุ"]])
     band(f"A{m0 - 1}:K{m0 - 1}", SAND, INK)
     put(f"A{m0}", [[sheet, "  " + text, f"={b.sheet_ref(sheet)}!I{row}", n, warn] for sheet, text, row, n, warn in rows])
-    cmd("home.fillColor", range=f"D{m0}:D{m1}", color=YELLOW)
+    cmd("home.fillColor", range=f"D{m0}:D{m1}", color=INPUT)
     cmd("home.alignCenter", range=f"D{m0}:D{m1}")
     cmd("home.numberFormat", range=f"C{m0}:C{m1}", code=MONEY)
     for i, (*_, warn) in enumerate(rows):
@@ -240,10 +263,10 @@ def ops(b, cmd, put, band, header_block, index):
     put(f"A{m1 + 1}", [["", "รวมทุกงาน (ต้องเท่ามูลค่างานจาก BOQ)", f"=SUM(C{m0}:C{m1})", None, None]])
     band(f"A{m1 + 1}:K{m1 + 1}", MINT, INK)
     cmd("home.numberFormat", range=f"C{m1 + 1}", code=MONEY)
-    cmd("home.borders", range=f"A{m0 - 1}:E{m1 + 1}", preset="all", style="thin", color=GREY)
-    cmd("home.fontName", range=f"A1:O{m1 + 1}", name=font)
+    cmd("home.borders", range=f"A{m0 - 1}:E{m1 + 1}", preset="insideHorizontal", style="thin", color=GREY)
+    cmd("home.fontName", range=f"A1:W{m1 + 1}", name=font)
     cmd("home.rowHeight", rows=f"12:{E + 3}", height=22)
-    for cols, w in [("A:A", 16), ("B:B", 46), ("C:H", 15), ("I:J", 11), ("K:K", 24), ("M:M", 10), ("N:O", 13)]:
+    for cols, w in [("A:A", 16), ("B:B", 46), ("C:H", 15), ("I:J", 11), ("K:K", 24), ("L:L", 3), ("M:S", 5), ("U:U", 10), ("V:W", 13)]:
         cmd("home.columnWidth", cols=cols, chars=w)
     cmd("view.freezePanes", cell="C12")
     cmd("view.gridlines", on=False)
@@ -267,14 +290,16 @@ def ops(b, cmd, put, band, header_block, index):
         else:
             pr = S + key - 1
             put(f"A{r}", [[f"งวด {key}", f"={b.sheet_ref(PAY)}!B{pr}", "จ่ายจริง (บาท)", f"={b.sheet_ref(PAY)}!H{pr}", None]])
-        band(f"A{r}:E{r}", SAND, INK)
+        band(f"A{r}:E{r}", INK)
+        cmd("home.fillColor", range=f"A{r}", color=YELLOW)
+        cmd("home.fontColor", range=f"A{r}", color=INK)
         cmd("home.numberFormat", range=f"D{r}", code=MONEY)
         items = CHECKS[key]
         put(f"A{r + 1}", [["☐", what, how, None, None] for what, how in items])
         tall += [r + 1 + i for i, (what, how) in enumerate(items) if wide(what) > 60 or wide(how) > 33]   # wraps to 2 lines
         cmd("home.alignCenter", range=f"A{r + 1}:A{r + len(items)}")
         r += len(items) + 1
-    cmd("home.borders", range=f"A5:E{r - 1}", preset="all", style="thin", color=GREY)
+    cmd("home.borders", range=f"A5:E{r - 1}", preset="insideHorizontal", style="thin", color=GREY)
     put(f"A{r + 1}", [["เช็กลิสต์นี้เป็นจุดสังเกตทั่วไปสำหรับเจ้าของบ้าน ไม่แทนการตรวจของวิศวกรหรือผู้ควบคุมงาน ไม่ครอบคลุมทุกงานในสัญญา และการติ๊กไม่ได้แปลว่ายอมรับจุดที่ชำรุด"]])
     cmd("home.fontColor", range="A3", color=MUTED)
     cmd("home.fontColor", range=f"A{r + 1}", color=MUTED)
@@ -287,6 +312,7 @@ def ops(b, cmd, put, band, header_block, index):
     for cols, w in [("A:A", 16), ("B:B", 64), ("C:C", 34), ("D:D", 14), ("E:E", 18)]:
         cmd("home.columnWidth", cols=cols, chars=w)
     cmd("view.freezePanes", cell="A6")
+    cmd("view.gridlines", on=False)
     cmd("pageLayout.size", paper="A4")
     cmd("pageLayout.orientation", orientation="portrait")
     cmd("pageLayout.scaleToFit", width=1)

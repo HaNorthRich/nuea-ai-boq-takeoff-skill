@@ -20,16 +20,19 @@ from types import SimpleNamespace
 from decimal import Decimal, ROUND_HALF_UP
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # python3 -I leaves the script's folder off the path
+import card
 import instalments
 sys.path.pop(0)   # later imports (copy, openpyxl) must not look in this folder first
 
-NAVY, GREEN, SAND, MINT, INK, GREY, AMBER, MUTED = "#1F3A5F", "#2E5E4E", "#F2E6CF", "#E3F0E8", "#3B2F1E", "#D0D5DB", "#B45309", "#5B6470"
+# the nuea.ai clip palette (site board): charcoal bands, safety yellow for the instalment and section codes
+NAVY, GREEN, SAND, MINT, INK, GREY, AMBER, MUTED = "#1D1D1F", "#1D1D1F", "#ECECEE", "#F5F5F7", "#1D1D1F", "#D2D2D7", "#C4612A", "#86868B"
+YELLOW, OK, INPUT = "#FFD60A", "#1F7A4D", "#FFF4C2"   # accent · a passed check · a cell the user may change
 MONEY = "#,##0.00"
 # Thai text needs a Thai font or it sits off the digit baseline in GridCraft
 FONT = {"darwin": "Sukhumvit Set", "win32": "Leelawadee UI"}.get(sys.platform, "Noto Sans Thai")
 CUSTOMER = "ลูกค้า"   # a row with this in the supplier column is priced but left out of the total
 RATES = {"overhead": 0.05, "profit": 0.10, "vat": 0.07}   # sample defaults: set your own in the file's "rates"
-RESERVED = ("สรุปราคา", "ข้อมูลโครงการ", *instalments.SHEETS)
+RESERVED = ("สรุปราคา", "ข้อมูลโครงการ", card.SHEET, *instalments.SHEETS)
 FORMULA = re.compile("[\\s\u200b-\u200f\u2060\ufeff\u00ad\\x00-\\x1f]*(=|\\+|@|-(?=\\S))")   # what a spreadsheet may read as a formula
 HEAD = ["ลำดับ", "รายการ", "ปริมาณ", "หน่วย", "ราคาวัสดุ\n(บาท/หน่วย)", "รวมค่าวัสดุ\n(บาท)", "ค่าแรง\n(บาท/หน่วย)",
         "รวมค่าแรง\n(บาท)", "รวมทั้งสิ้น\n(บาท)", "หมายเหตุ · ที่มาของตัวเลข", "ผู้จัดหา"]
@@ -235,6 +238,8 @@ def ops(d, blank=False, numbers=False):
             code, sname = sec["code"], sec["name"]
             put(f"A{r}", [[code, sname]])
             band(f"A{r}:K{r}", SAND, INK)
+            cmd("home.fillColor", range=f"A{r}", color=YELLOW)
+            cmd("home.alignCenter", range=f"A{r}")
             r += 1
             a = r
             items = [(row[0], a + i) for i, row in enumerate(sec["rows"])]
@@ -253,7 +258,6 @@ def ops(d, blank=False, numbers=False):
             put(f"A{r}", [["", f"รวม {code} {sname}", None, None, None, f"=SUM(F{a}:F{b})", None, f"=SUM(H{a}:H{b})",
                            f"=SUM(F{r},H{r})", None, None]])
             band(f"A{r}:K{r}", MINT, INK)
-            cmd("home.borders", range=f"A{r}:K{r}", preset="top", style="thin")
             sec_totals.append(r)
             index.append((no, name, code, sname, r, items))
             r += 2
@@ -269,7 +273,10 @@ def ops(d, blank=False, numbers=False):
         cmd("home.fontColor", range=f"A{r+1}:K{r+1}", color=MUTED)
         totals[name] = (r, r + 1)
         cmd("home.numberFormat", range=f"E6:I{r+1}", code=MONEY)
-        cmd("home.borders", range=f"A5:K{r}", preset="all", style="thin", color=GREY)
+        cmd("home.borders", range=f"A5:K{r}", preset="insideHorizontal", style="thin", color=GREY)
+        for t in sec_totals:   # after the hairlines, so the darker rule over each section total is the one that stays
+            cmd("home.borders", range=f"A{t}:K{t}", preset="top", style="thin", color=INK)
+        cmd("home.fontColor", range=f"J6:J{r}", color=MUTED)   # where a number came from: there to check, quieter than the money
         for c in warn:
             cmd("home.fontColor", range=c, color=AMBER)
         cmd("home.fontName", range=f"A1:K{r+1}", name=FONT)
@@ -277,6 +284,7 @@ def ops(d, blank=False, numbers=False):
         for cols, w in [("A:A", 6), ("B:B", 62), ("C:C", 10), ("D:D", 8), ("E:I", 14), ("J:J", 72), ("K:K", 10)]:
             cmd("home.columnWidth", cols=cols, chars=w)
         cmd("view.freezePanes", cell="C6")
+        cmd("view.gridlines", on=False)
         cmd("pageLayout.size", paper="A4")
         cmd("pageLayout.orientation", orientation="landscape")
         cmd("pageLayout.scaleToFit", width=1)
@@ -303,6 +311,8 @@ def ops(d, blank=False, numbers=False):
                 ["รวมก่อนภาษีมูลค่าเพิ่ม", None, None, "=SUM(E16,E18,E19)"], ["ภาษีมูลค่าเพิ่ม (VAT)", rates["vat"], None, "=ROUND(E20*C21,2)"]])
     put("A22", [["ราคารวมทั้งสิ้น", None, None, None, "=E20+E21", None]])
     band("A22:F22", NAVY, size=13)
+    cmd("home.rowHeight", rows="22:22", height=30)
+    cmd("home.rowHeight", rows="11:11", height=26)
     put("A23", [["", "(ตัวอักษร)", "=BAHTTEXT(E22)"]])
     cmd("home.mergeAcross", range="C23:F23")
     cmd("home.italic", range="C23", on=True)
@@ -328,13 +338,15 @@ def ops(d, blank=False, numbers=False):
     cmd("home.numberFormat", range="C25", code="#,##0")
     cmd("home.numberFormat", range="C26", code=MONEY)
     cmd("home.numberFormat", range="I12:I15", code="#,##0")
-    cmd("home.borders", range="A11:F22", preset="all", style="thin", color=GREY)
+    cmd("home.borders", range="A11:F22", preset="insideHorizontal", style="thin", color=GREY)
+    put("G12", [[f'=IF($E$16=0,"",REPT("█",ROUND(E{r}/$E$16*20,0)))'] for r in range(12, 16)])
+    cmd("home.fontColor", range="G12:G15", color=INK)
     cmd("insert.chart", range="H11:I15", type="doughnut", title="สัดส่วนค่าก่อสร้างตามหมวด", at="H17", width=460, height=300)
     cmd("home.alignCenter", range="A12:A15")
     band("H11:I11", SAND, INK)
-    cmd("home.borders", range="H11:I15", preset="all", style="thin", color=GREY)
+    cmd("home.borders", range="H11:I15", preset="insideHorizontal", style="thin", color=GREY)
     cmd("home.fontName", range=f"A1:I{28 + len(notes)}", name=FONT)
-    for cols, w in [("A:A", 14), ("B:B", 36), ("C:E", 16), ("F:F", 10), ("H:H", 22), ("I:I", 14)]:
+    for cols, w in [("A:A", 14), ("B:B", 36), ("C:E", 16), ("F:F", 10), ("G:G", 24), ("H:H", 22), ("I:I", 14)]:
         cmd("home.columnWidth", cols=cols, chars=w)
     cmd("view.gridlines", on=False)
     cmd("sheet.tabColor", sheet="สรุปราคา", color=NAVY)
@@ -367,7 +379,7 @@ def ops(d, blank=False, numbers=False):
                     cmd("home.numberFormat", range=f"B{r+2+i}", code=fmt(row[1]))
             cmd("home.alignLeft", range=f"B{r+2}:B{r+1+len(key)}")
             cmd("home.bold", range=f"B{r+2}:B{r+1+len(key)}", on=True)
-            cmd("home.borders", range=f"A{r+1}:F{r+1+len(key)}", preset="all", style="thin", color=GREY)
+            cmd("home.borders", range=f"A{r+1}:F{r+1+len(key)}", preset="insideHorizontal", style="thin", color=GREY)
             r += len(key) + 3
         if pieces:
             put(f"A{r}", [["ถอดต่อชิ้น × จำนวน"]])
@@ -381,7 +393,7 @@ def ops(d, blank=False, numbers=False):
             for i, row in enumerate(pieces):
                 cmd("home.numberFormat", range=f"E{r+2+i}", code=fmt(row[4]))
             cmd("home.bold", range=f"F{r+2}:F{r+1+len(pieces)}", on=True)
-            cmd("home.borders", range=f"A{r+1}:F{r+1+len(pieces)}", preset="all", style="thin", color=GREY)
+            cmd("home.borders", range=f"A{r+1}:F{r+1+len(pieces)}", preset="insideHorizontal", style="thin", color=GREY)
             r += len(pieces) + 3
         cmd("home.fontName", range=f"A1:F{r}", name=FONT)
         for cols, w in [("A:A", 30), ("B:B", 58), ("C:C", 12), ("D:D", 12), ("E:E", 12), ("F:F", 14)]:
@@ -393,8 +405,10 @@ def ops(d, blank=False, numbers=False):
         cmd("sheet.tabColor", sheet=info_sheet, color=NAVY)
 
     # ---- แบ่งงวด and ตรวจก่อนจ่าย (scripts/instalments.py)
-    instalments.ops(SimpleNamespace(**{**globals(), "sheet_ref": ref}), cmd, put, band, header_block, index)
-    cmd("sheet.activate", sheet="สรุปราคา")
+    ns = SimpleNamespace(**{**globals(), "sheet_ref": ref})
+    instalments.ops(ns, cmd, put, band, header_block, index)
+    card.ops(ns, cmd, put, band, header_block, names)
+    cmd("sheet.activate", sheet=card.SHEET)
     return out
 
 
@@ -478,10 +492,17 @@ def write_xlsx(op_list, path):
                 ws.merge_cells(start_row=r, start_column=c1, end_row=r, end_column=c2)
         elif command == "home.borders":
             side = Side(style=p.get("style", "thin"), color=rgb(p["color"]) if p.get("color") else None)
+            c1, ra, c2, rb = range_boundaries(p["range"])
+            preset = p["preset"]
+            if preset not in ("all", "top", "bottom", "topBottom", "insideHorizontal"):
+                raise ValueError(f"build_boq: no xlsx writer for border preset {preset}")
             for c in cells(p["range"]):
                 b = copy(c.border)
-                c.border = Border(top=side, left=side if p["preset"] == "all" else b.left, right=side if p["preset"] == "all" else b.right,
-                                  bottom=side if p["preset"] == "all" else b.bottom)
+                top = side if preset == "all" or (preset in ("top", "topBottom") and c.row == ra) else b.top
+                bottom = side if preset == "all" or (preset in ("bottom", "topBottom") and c.row == rb) \
+                    or (preset == "insideHorizontal" and c.row < rb) else b.bottom
+                lr = preset == "all"
+                c.border = Border(top=top, bottom=bottom, left=side if lr else b.left, right=side if lr else b.right)
         elif command == "home.rowHeight":
             for r in span(p["rows"], int):
                 ws.row_dimensions[r].height = p["height"]
@@ -568,10 +589,12 @@ def selftest():
         write_xlsx(ops(d), x)
         write_jsonl(ops(d), j)
         wb = load_workbook(x)
-        assert wb.sheetnames == ["สรุปราคา", "แบ่งงวด", "ตรวจก่อนจ่าย", "งานโครงสร้าง", "งานสถาปัตยกรรม", "งานสุขาภิบาล", "งานระบบไฟฟ้า"], wb.sheetnames
+        assert wb.sheetnames == ["การ์ดบ้าน", "สรุปราคา", "แบ่งงวด", "ตรวจก่อนจ่าย", "งานโครงสร้าง", "งานสถาปัตยกรรม", "งานสุขาภิบาล", "งานระบบไฟฟ้า"], wb.sheetnames
+        assert wb.active.title == "การ์ดบ้าน" and wb["การ์ดบ้าน"]["A6"].value == "='สรุปราคา'!E22" and wb["การ์ดบ้าน"]["G6"].value == "=IF(LEFT('แบ่งงวด'!E6,1)=\"⚠\",\"⚠ ดูแท็บแบ่งงวด\",'แบ่งงวด'!E6)" and wb["แบ่งงวด"]["E6"].value.startswith('=IF(COUNTIF(K13:K19,"⚠*")')
+        assert wb["การ์ดบ้าน"]["F9"].value.startswith('=IF(ISNUMBER(\'สรุปราคา\'!F12),REPT("█"') and "░" not in wb["การ์ดบ้าน"]["F9"].value and wb["การ์ดบ้าน"]["H18"].value == "='แบ่งงวด'!H19"
         ws = wb["งานโครงสร้าง"]
         assert ws["A6"].value == "1.10" and ws["C7"].value == 4.5 and ws["F7"].value.startswith("=IF($K7="), (ws["A6"].value, ws["F7"].value)
-        assert ws["F11"].value == "=SUM(F7:F10)" and ws["K9"].value == CUSTOMER and ws["A5"].fill.fgColor.rgb == "FF2E5E4E"
+        assert ws["F11"].value == "=SUM(F7:F10)" and ws["K9"].value == CUSTOMER and ws["A5"].fill.fgColor.rgb == "FF1D1D1F" and ws["A6"].fill.fgColor.rgb == "FFFFD60A"
         s = wb["สรุปราคา"]
         assert s["C12"].value == "='งานโครงสร้าง'!F13" and s["E22"].value == "=E20+E21" and s["C23"].value == "=BAHTTEXT(E22)"
         assert len(s._charts) == 1 and s["E25"].value.startswith("⚠ ยังไม่รวม 4")
@@ -579,6 +602,19 @@ def selftest():
         assert pay["C5"].value == "='สรุปราคา'!E22" and pay["C13"].value == "=SUMIF($D$27:$D$30,1,$C$27:$C$30)", pay["C13"].value
         assert [pay[f"D{r}"].value for r in range(27, 31)] == [1, 4, 4, 7] and pay["C28"].value == "='งานสถาปัตยกรรม'!I11"
         assert pay["E28"].value == instalments.WARN and pay["E19"].value == "=ROUND($C$5*J19-SUM(E13:E18),2)" and len(pay._charts) == 1
+        card = wb["การ์ดบ้าน"]   # every tile, category row and strip cell points at the right cell
+        assert [card[c].value for c in ("A6", "C6", "E6")] == ["='สรุปราคา'!E22", "='สรุปราคา'!C25", "='สรุปราคา'!C24"]
+        assert card["G6"].value == "=IF(LEFT('แบ่งงวด'!E6,1)=\"⚠\",\"⚠ ดูแท็บแบ่งงวด\",'แบ่งงวด'!E6)"
+        assert [(card[f"A{9 + i}"].value, card[f"C{9 + i}"].value, card[f"E{9 + i}"].value) for i in range(4)] == \
+            [(n, f"='สรุปราคา'!E{12 + i}", f"='สรุปราคา'!F{12 + i}") for i, n in enumerate(["งานโครงสร้าง", "งานสถาปัตยกรรม", "งานสุขาภิบาล", "งานระบบไฟฟ้า"])]
+        assert [[card[f"{c}{r}"].value for c in "BCDEFGH"] for r in (17, 18, 19)] == \
+            [[f"='แบ่งงวด'!{col}{13 + i}" for i in range(7)] for col in "DHI"]
+        # the bar is the share × 20 in █ only, blank when the share is not a number
+        assert [card[f"F{9 + i}"].value for i in range(4)] == \
+            [f'=IF(ISNUMBER(\'สรุปราคา\'!F{12 + i}),REPT("█",ROUND(\'สรุปราคา\'!F{12 + i}*20,0)),"")' for i in range(4)]
+        # E6 warns when any K13:K19 starts with ⚠ (a negative payment is one), else shows the totals check K22
+        assert pay["E6"].value == '=IF(COUNTIF(K13:K19,"⚠*")>0,"⚠ มีงวดที่ต้องดู: ดูคอลัมน์ตรวจตามแผน",K22)', pay["E6"].value
+        assert pay["K22"].value.endswith('"✓ ครบ","⚠ ดูตารางจับคู่ด้านล่าง"))') and all(pay[f"K{r}"].value.startswith(f'=IF(H{r}<0,"⚠') for r in range(13, 20))
         chk = wb["ตรวจก่อนจ่าย"]
         assert chk["B12"].alignment.wrap_text and chk.row_dimensions[12].height == 40 and chk.row_dimensions[7].height == 22   # long item wraps
         assert chk["A6"].value == "ก่อนจ่ายทุกงวด" and chk["B14"].value == "='แบ่งงวด'!B13" and chk["D14"].value == "='แบ่งงวด'!H13", chk["B14"].value
@@ -589,7 +625,7 @@ def selftest():
         assert check(d2) == 16
         write_xlsx(ops(d2), x)
         wb = load_workbook(x)
-        assert wb.sheetnames[:3] == ["สรุปราคา", "แบ่งงวด", "ตรวจก่อนจ่าย"] and wb.sheetnames[-1] == "ข้อมูลโครงการ" and len(wb.sheetnames) == 8, wb.sheetnames
+        assert wb.sheetnames[:4] == ["การ์ดบ้าน", "สรุปราคา", "แบ่งงวด", "ตรวจก่อนจ่าย"] and wb.sheetnames[-1] == "ข้อมูลโครงการ" and len(wb.sheetnames) == 9, wb.sheetnames
         info = wb["ข้อมูลโครงการ"]
         assert info["A6"].value == "ฐานราก" and info["B10"].value == 24.81 and info["F14"].value == "=ROUND(C14*E14,2)", [info["A6"].value, info["B10"].value, info["F14"].value]
         write_xlsx(ops(d2, blank=True), x)
@@ -643,6 +679,23 @@ def selftest():
     kw = instalments.expected(dw, expected(dw), SimpleNamespace(**globals()))
     # brick 1,000 → 3 · plaster 1,600 + the sanitary sheet's 52,695 → 4 · tiling 1,500 + 750 → 5
     assert kw["work"][2:5] == [1000.0, 54295.0, 2250.0] and abs(sum(kw["share"]) - 1) < 1e-9, kw["work"]
+    # border presets mean what GridCraft's do: the edges of the range
+    with tempfile.TemporaryDirectory() as tmp:
+        bx, g = os.path.join(tmp, "b.xlsx"), "#C7C7CC"
+        write_xlsx([("home.borders", {"range": "A1:B3", "preset": "insideHorizontal", "color": g}),
+                    ("home.borders", {"range": "D1:D3", "preset": "bottom", "color": g}),
+                    ("home.borders", {"range": "F1:F3", "preset": "topBottom", "color": g})], bx)
+        bs = load_workbook(bx).active
+        sty = lambda col, side: [getattr(bs[f"{col}{r}"].border, side).style for r in (1, 2, 3)]
+        assert sty("A", "bottom") == sty("B", "bottom") == ["thin", "thin", None] and sty("A", "top") == [None] * 3
+        assert sty("D", "bottom") == [None, None, "thin"] and sty("D", "top") == [None] * 3
+        assert sty("F", "bottom") == [None, None, "thin"] and sty("F", "top") == ["thin", None, None], (sty("F", "top"), sty("F", "bottom"))
+        try:
+            write_xlsx([("home.borders", {"range": "A1", "preset": "outline", "color": g})], bx)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("an unknown border preset must raise")
     print("selftest ok")
 
 

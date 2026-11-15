@@ -34,6 +34,7 @@ quantity spec per stage beside the `.blend`. This skill reads that mark, and the
 |---|---|
 | `scripts/blend_takeoff.py` | Measures a saved `.blend` headless and read-only: which kind of model it is (`## Source`), walls (net area, exterior share), openings, roof planes and edges, steel and rebar members by section, slabs, ceilings, structure volumes and piece counts, fixtures. `--selftest` |
 | `scripts/build_boq.py` | Quantity file → `.xlsx` (openpyxl) or a GridCraft command script (`.jsonl`). Checks the file first and prints the totals and instalments the workbook must show. `--selftest` |
+| `scripts/card.py` | The การ์ดบ้าน tab `build_boq.py` puts first: price, baht per m², each category with a bar, the 7 instalments, the instalment check |
 | `scripts/instalments.py` | The แบ่งงวด and ตรวจก่อนจ่าย tabs `build_boq.py` adds: 7 instalments from the BOQ's own totals, the work-to-instalment table, the checklist |
 | `references/takeoff-rules.md` | Per BOQ section: which measure, which formula, rounding, waste. Read in step 3 |
 | `references/qty-format.md` | The quantity file format and what the workbook computes. Read in step 3 |
@@ -117,7 +118,8 @@ Google Sheets use the default file.
 If a `BOQ-<name>.xlsx` already exists, write to a new name (`BOQ-<name>-v2.xlsx`) and never overwrite it: the user
 may have typed prices into it. To carry those prices over, treat the old workbook as the user's price list (step 4).
 
-The workbook also has two tabs after สรุปราคา (`scripts/instalments.py`):
+The workbook opens on **การ์ดบ้าน** (`scripts/card.py`), the house on one screen, and has two tabs after สรุปราคา
+(`scripts/instalments.py`):
 - **แบ่งงวด**: an advance (recovered in instalment 1), 7 instalments in building order (footings → roof → brick →
   plaster and pipes → ceilings and tiles → paint and doors → fixtures and electrical), retention held from every
   instalment, paid-to-date against the planned work-to-date with a check per row, and a line chart. The check compares
@@ -151,8 +153,8 @@ the user to close the app and run `claude mcp remove gridcraft-app`.
 (สรุปราคา C12:E15 and E22) with whatever can calculate it: `gridcraft-cli cat "<file>" --sheet สรุปราคา --range
 A12:F26`, or LibreOffice headless (`soffice --headless --convert-to xlsx --outdir <tmp> <file>`, then read the
 copy's values), or ask the user to open the file and read E22. Done when they match to the satang, no cell shows an
-error, and every row with a quantity has a note. In a priced BOQ, also read แบ่งงวด E13:H19 (`--range A11:K22`): each
-instalment's amount and payment match the printed lines, and K22 shows `✓ ครบ`. Known: LibreOffice shows `#NAME?` in the Thai-words cell
+error, and every row with a quantity has a note. In a priced BOQ, also read แบ่งงวด E13:H19 (`--range A5:K22`, the status tile E6 included): each
+instalment's amount and payment match the printed lines, and E6 (the status tile, also on การ์ดบ้าน) shows `✓ ครบ`. Known: LibreOffice shows `#NAME?` in the Thai-words cell
 (`BAHTTEXT`); GridCraft and Excel compute it. GridCraft 0.17.0 could not export Thai text to PDF: to print, open the
 `.xlsx` in Excel or Google Sheets unless a newer GridCraft has fixed it.
 
