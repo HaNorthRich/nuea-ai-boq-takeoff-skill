@@ -3,12 +3,17 @@
     Blender -b <house.blend> --factory-startup --disable-autoexec --python-exit-code 1 -P blend_takeoff.py -- --out <takeoff.json> [--skip "Car*,Tree*"]
     Blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P blend_takeoff.py -- --selftest
 
-Prints a compact Markdown summary and writes every measure to the JSON. Names follow the nuea-ai-blender-house skill: walls in "<PROJ> Walls", openings in "<PROJ> Openings",
-Roof_* parts, Str_* structure, Slab/Floor/Ceiling. Anything else is listed under "## other" with its size, so no object is lost.
+Prints a compact Markdown summary and writes every measure to the JSON. A construction model of the nuea-ai-blender-house
+skill is read by its names contract (model-names.md): each piece's spec (`element`, `type`, `th` and the quantities the stage
+counted: `count`, `length`, `area`) sorts it, and the report has one section per "<PROJ> STnn" stage. Older models follow
+the older names: walls in "<PROJ> Walls", openings in "<PROJ> Openings", Roof_* parts, Str_* structure, Slab/Floor/Ceiling.
+Anything else is listed under "## other" with its size, so no object is lost.
 The "## Source" line, before the walls, says which kind of model it is (construction model with STnn stages, sales model, or another model).
 All lengths m, areas m2, volumes m3, world space, modifiers applied.
 """
+import contextlib
 import fnmatch
+import io
 import json
 import math
 import os
@@ -161,11 +166,51 @@ def ancestors(o):
         p = p.parent
 
 
-def classify(o, cols):
+# The Specs table of model-names.md: a piece's `element` gives how it is measured. A new element falls through to the
+# name rules below and, unknown there, lands in "## other" for a person to look at.
+ELEMENT = {e: cls for cls, es in (
+    ("structure", "concrete lean_concrete sand fill excavation plank screed"),   # volume
+    ("rebar", "rebar ties stirrups mesh ladder"),                                # bars by section
+    ("steel", "steel batten cline rod rail"),                                    # members by section
+    ("wall", "masonry"),
+    ("roof", "roof_tile"),                                                       # slope, pitch, roof lines
+    ("sheet", "sheet"),
+    ("ceiling", "board"),
+    ("finish", "plaster paint tile bed membrane wool"),
+    ("linear", "bead skirt trim weld strip joint"),
+    ("pipe", "pipe conduit flex wire"),
+    ("item", "piece point device fitting fixture tank pump manhole counter cap_piece plate"),   # counted
+) for e in es.split()}
+
+
+def spec_of(o):
+    """The words a stage writes on a piece, its data's over the object's: element, type, th, grade, bar, count, length (m),
+    area (m2) … Only plain values: arrays and name lists stay in the .blend."""
+    d = {}
+    for src in (o, o.data):
+        if src is not None:
+            d.update((k, r(v, 3) if isinstance(v, float) else v) for k, v in src.items()
+                     if not k.startswith("_") and isinstance(v, (str, int, float))
+                     and not (isinstance(v, str) and v.startswith(("[", "{"))))   # encoded coordinate lists
+    return d
+
+
+def classify(o, cols, spec=None):
     n = o.name
-    if any(c.endswith(" Walls") for c in cols) or re.match(r"W_", n):
+    staged = any(STAGE.search(c) for c in cols)   # "<PROJ> ST06 Walls" is a stage, not the sales model's walls
+    el = (spec or {}).get("element")
+    if staged and n.startswith("UN_"):   # contract opening: its frame stands for it in ## Openings
+        if n.endswith("_Frame"):
+            return "opening"
+        if el not in ELEMENT:   # glass, sash, screens: part of the window unit the frame's spec names
+            return None         # (a door's leaf, hinges, stop carry their own spec and fall through)
+    if el in ELEMENT:
+        return ELEMENT[el]
+    if re.match(r"(PR|PF|PC\d*)_", n):   # paint shown on the faces; the stage's quantity sits on its *_Qty / PF_* piece
+        return "finish"
+    if (not staged and any(c.endswith(" Walls") for c in cols)) or re.match(r"W_", n):
         return "wall"
-    if any(c.endswith(" Openings") for c in cols):
+    if not staged and any(c.endswith(" Openings") for c in cols):
         return "trim" if n.startswith("Trim_") or n.endswith("_trim") else (None if OPEN_SKIP.search(n) else "opening")
     if n.startswith("Str_Rebar"):
         return "rebar"
@@ -198,7 +243,7 @@ def classify(o, cols):
     return "other"
 
 
-STAGE = re.compile(r"(?:^|\s)ST(\d{2})(?:\s|$)")
+STAGE = re.compile(r"(?:^|\s)ST(\d{2})[a-z]?(?:\s|$)")   # ST12b Conduit is a stage too
 
 
 def source(col_names, blend_dir):
@@ -231,7 +276,10 @@ def source(col_names, blend_dir):
 
 
 SOURCE_TEXT = {
-    "construction": "nuea-ai-blender-house construction model, built stage by stage: read the stage quantity tables first",
+    "construction_specs": "nuea-ai-blender-house construction model, built stage by stage: each stage section below "
+                          "lists its pieces by element and type, with the quantities the stage counted on them (spec) "
+                          "beside what the geometry measures",
+    "construction":"nuea-ai-blender-house construction model, built stage by stage: read the stage quantity tables first",
     "construction_no_specs": "nuea-ai-blender-house construction model, built stage by stage, but no STnn spec files "
                              "beside the .blend: ask the user where they are, else take quantities from the measures below",
     "construction_old_specs": "nuea-ai-blender-house construction model, built stage by stage; its spec files have no "
@@ -244,11 +292,15 @@ SOURCE_TEXT = {
 
 def source_line(src, known, total):
     kind = src["kind"]
-    if kind == "construction" and not src["specs_with_table"]:
+    if kind == "construction" and src.get("piece_specs"):   # the model carries its own quantities (ADR-005)
+        kind = "construction_specs"
+    elif kind == "construction" and not src["specs_with_table"]:
         kind = "construction_old_specs" if src["specs"] else "construction_no_specs"
     stages = f" · stages {' '.join('ST' + s for s in src['stages'])}" if src["stages"] else ""
     specs = (f" · {src['specs']} spec files beside the .blend, {src['specs_with_table']} with a ## ปริมาณ table"
-             if src["kind"] == "construction" or src["specs"] else "")
+             if kind in ("construction", "construction_old_specs", "construction_no_specs") or src["specs"] else "")
+    if kind == "construction_specs":
+        specs = f" · {src['piece_specs']} pieces carry a spec"
     return f"## Source: {SOURCE_TEXT[kind]}{stages}{specs} · {known} of {total} objects recognised by name"
 
 
@@ -301,13 +353,16 @@ def measure(skip=SKIP):
         if o.type not in ("MESH", "CURVE") or any(c.startswith(("ASSET_", "SRC_", "LIB_")) or
                                                     c.endswith(" Landscape") for c in cols):
             continue
-        cls = classify(o, cols)
+        spec = spec_of(o)
+        cls = classify(o, cols, spec)
         if cls is None:
             continue
         lo, hi = bbox(o)
-        row = dict(name=o.name, cls=cls, col=cols[0] if cols else "", hide_render=o.hide_render,
-                   mat=[m.name for m in o.data.materials if m][:2], lo=lo, hi=hi,
+        row = dict(name=o.name, cls=cls, col=next((c for c in cols if STAGE.search(c)), cols[0] if cols else ""),
+                   hide_render=o.hide_render, mat=[m.name for m in o.data.materials if m][:2], lo=lo, hi=hi,
                    dims=[r(hi[i] - lo[i]) for i in range(3)])
+        if spec:
+            row["spec"] = spec
         if o.type == "CURVE":
             sc = sum(o.matrix_world.to_scale()) / 3
             row["length"] = r(sum(s.calc_length() for s in o.data.splines) * sc)
@@ -333,7 +388,10 @@ def measure(skip=SKIP):
             base = len(wall_polys[0])
             wall_polys[0].extend(v.co.copy() for v in bm.verts)
             wall_polys[1].extend([v.index + base for v in f.verts] for f in bm.faces)
-        if cls in ("steel", "rebar", "linear", "structure", "lamp", "column_beam", "trim") and o.type == "MESH":
+        od = spec.get("od_m")
+        if cls == "pipe" and o.type == "MESH" and type(od) in (int, float) and od > 0:   # closed round run: surface / circumference
+            row["length"] = r(sum(f.calc_area() for f in bm.faces) / (math.pi * od))
+        if cls in ("steel", "rebar", "linear", "structure", "lamp", "column_beam", "trim", "item") and o.type == "MESH":
             pl = parts(bm)
             row["pieces"] = len(pl)
             if cls in ("steel", "rebar"):
@@ -421,6 +479,79 @@ def group_openings(items, walls, bvh):
     return sorted(out, key=lambda o: (o["kind"], -o["w"] * o["h"]))
 
 
+QTY = ("count", "length", "area")   # what a stage counted on a piece: summed per group
+SUMS = ("volume", "length", "total_length", "run_length", "pieces", "net_area_one_side", "open_pieces", "heavy",
+        "eave", "ridge", "hip", "valley", "rake", "top_edge")   # roof lines add up across roof pieces
+ROW_ONLY = ("name", "cls", "col", "lo", "hi", "mat", "spec")
+
+
+def staged(x):
+    """A recognised piece in a "<PROJ> STnn" stage collection: reported under its stage, not in the class lists."""
+    return x["cls"] != "other" and bool(STAGE.search(x["col"]))
+
+
+def piece_specs(rows):
+    return sum(staged(x) and bool(x.get("spec", {}).get("element")) for x in rows)
+
+
+def num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def group_line(xs):
+    """One (element, type) of a stage: spec words the pieces share, the stage's counts summed, the geometry summed.
+    A count on only some of the pieces says so (`count_on`: the sum is short of the stage's)."""
+    specs = [x.get("spec", {}) for x in xs]
+    out = {k: v for k, v in specs[0].items() if k not in ("element", "type") + QTY and all(s.get(k) == v for s in specs)}
+    for k in QTY:
+        vals = [s[k] for s in specs if num(s.get(k))]
+        if vals:
+            out[k] = r(sum(vals), 3)
+            if len(vals) < len(xs):
+                out[k + "_on"] = f"{len(vals)} of {len(xs)} pieces"
+    if len(xs) == 1:
+        m = {k: v for k, v in xs[0].items() if k not in ROW_ONLY and v}
+    else:
+        m = {k: r(sum(x[k] for x in xs if num(x.get(k))), 3) for k in SUMS if any(k in x for x in xs)}
+        area = {}
+        for x in xs:
+            for k, v in x.get("area", {}).items():
+                area[k] = r(area.get(k, 0.0) + v)
+        if area:
+            m["area"] = area
+        if any("members" in x for x in xs):
+            mem = {}
+            for x in xs:
+                for sec, (n, L) in x.get("members", {}).items():
+                    row = mem.setdefault(sec, [0, 0.0])
+                    row[0] += n
+                    row[1] = r(row[1] + L)
+            m["members"] = mem
+        if xs[0]["cls"] in ("finish", "ceiling", "sheet"):   # a thin layer: one face is half its surface
+            m["face"] = r(sum(v for k, v in area.items() if k != "plan") / 2)
+        hidden = sum(x["hide_render"] for x in xs)
+        if hidden:
+            m["hidden"] = hidden
+    return f"×{len(xs)} {json.dumps(dict(spec=out, measured=m), ensure_ascii=False)}"
+
+
+def stage_report(rows, P):
+    """One section per stage collection; a piece without an `element` gets a line of its own under its name."""
+    groups = {}
+    for x in rows:
+        if staged(x):
+            s = x.get("spec", {})
+            key = (s["element"], str(s.get("type", ""))) if s.get("element") else ("(no element)", x["name"])
+            groups.setdefault(x["col"], {}).setdefault(key, []).append(x)
+    if groups:
+        P("## Stages (one line per element and type: ×pieces · spec = the words the pieces share and the stage's own "
+          "count / length m / area m2 summed · measured = the geometry summed)")
+    for col in sorted(groups):
+        P(f"### {col}")
+        for (el, ty), xs in sorted(groups[col].items()):
+            P(f"- {el} {ty} {group_line(xs)}")
+
+
 def report(rows, openings, lights, assets, src):
     P = print
     P(source_line(src, sum(x["cls"] != "other" for x in rows), len(rows)))
@@ -438,9 +569,10 @@ def report(rows, openings, lights, assets, src):
     for o in openings:
         P(f"- {o['kind']} {o['w']}x{o['h']} z0 {o['z0']} {'EXT' if o['exterior'] else 'int'} in {o['wall']} "
           f"[{', '.join(o['names'])}]{' hidden' if o['hidden'] else ''}")
+    stage_report(rows, P)
     for cls in ("roof", "sheet", "tiles", "steel", "linear", "trim", "structure", "rebar", "slab", "ceiling",
-                "column_beam", "lamp", "finish", "fixture", "site", "other"):
-        rs = [x for x in rows if x["cls"] == cls]
+                "column_beam", "lamp", "finish", "fixture", "site", "pipe", "item", "other"):
+        rs = [x for x in rows if x["cls"] == cls and not staged(x)]
         if not rs:
             continue
         if cls == "other":
@@ -535,6 +667,85 @@ def selftest():
         assert "older format" in source_line(old, 3, 5) and "1 spec files" in source_line(old, 3, 5), old
     bare = source(["E42 ST01 ฐานราก"], "")
     assert "no STnn spec files" in source_line(bare, 3, 5) and "0 spec files" in source_line(bare, 3, 5), bare
+
+    # A construction model named by the contract: pieces sorted by their spec, "<PROJ> ST06 Walls" is not the sales walls
+    for o in list(bpy.data.objects):
+        bpy.data.objects.remove(o)
+    st = {}
+    for name in ("T ST01 Footings", "T ST06 Walls", "T ST07 Roof", "T ST14 Doors Windows", "T ST16 Sanitary", "T ST12b Conduit"):
+        st[name.split()[1]] = bpy.data.collections.new(name)
+        sc.children.link(st[name.split()[1]])
+
+    def piece(name, boxes, col, **spec):
+        o = obj(name, boxes, st[col])
+        for k, v in spec.items():
+            o.data[k] = v
+        return o
+
+    def plane(name, quad, col, **spec):   # one sloped roof plane
+        bm = bmesh.new()
+        bm.faces.new([bm.verts.new(v) for v in quad])
+        me = bpy.data.meshes.new(name)
+        bm.to_mesh(me)
+        o = bpy.data.objects.new(name, me)
+        st[col].objects.link(o)
+        for k, v in spec.items():
+            o.data[k] = v
+
+    piece("F1_A1_Conc", [(0, 0, -1, 1, 1, -0.7)], "ST01", element="concrete", type="F1", grade="St.240 ksc")
+    piece("F1_B1_Conc", [(3, 0, -1, 4, 1, -0.7)], "ST01", element="concrete", type="F1", grade="St.240 ksc",
+          nozzles="[[1, 2]]")
+    piece("WL_A_Brick", [(0, -0.05, 0, 4, 0.05, 3)], "ST06", element="masonry", type="WL")
+    piece("AS_A_Tube", [(0, -0.05, 3, 4, 0.05, 3.1)], "ST06", element="steel", type="AS")
+    piece("EL_Sockets", [(1, 0.05, 0.3, 1.1, 0.07, 0.4)], "ST06", element="piece", type="SO", count=3)
+    piece("EL_Sockets2", [(2, 0.05, 0.3, 2.1, 0.07, 0.4)], "ST06", element="piece", type="SO")   # no count: partial
+    piece("Gizmo", [(9, 9, 0, 9.1, 9.1, 0.1)], "ST06", element="gizmo", type="G1")
+    piece("PC2_Walls_in", [(0, 0.05, 0, 4, 0.06, 3)], "ST06", area=12.0)                     # staged, no element
+    h = math.tan(math.radians(30))
+    plane("RF_Bed_N", ((0, 0, 3), (4, 0, 3), (4, 1, 3 + h), (0, 1, 3 + h)), "ST07", element="roof_tile", type="RT1")
+    plane("RF_Bed_S", ((0, 3, 3), (0, 2, 3 + h), (4, 2, 3 + h), (4, 3, 3)), "ST07", element="roof_tile", type="RT1")
+    piece("UN_W1_A_Frame", [(1.5, -0.05, 1, 2.5, 0.05, 2)], "ST14", element="piece", type="AL1")
+    piece("UN_W1_A_Glass", [(1.5, -0.005, 1, 2.5, 0.005, 2)], "ST14")
+    piece("UN_D1_B_Frame", [(3.0, -0.05, 0, 3.8, 0.05, 2)], "ST14", element="piece", type="DF1")
+    piece("UN_D1_B_Leaf", [(3.05, -0.02, 0, 3.75, 0.02, 1.95)], "ST14", element="piece", type="DR1")
+    piece("UN_D1_B_Hinges", [(3.05, 0.02, 0.2, 3.06, 0.03, 1.8)], "ST14", element="piece", type="DH1", count=3)
+    piece("SN_W_2", [(5, 0, 0, 6, 0.06, 0.06)], "ST16", element="pipe", type="W_2", od_m=0.06)
+    piece("SN_X_2", [(5, 1, 0, 6, 1.06, 0.06)], "ST16", element="pipe", type="X_2", od_m="0.06")   # bad od: no crash
+    piece("CD_01", [(5, 2, 0, 6, 2.02, 0.02)], "ST12b", element="conduit", type="1/2", length=1.0)
+    rows, openings, *_ = measure(skip=[])
+    by = {x["name"]: x for x in rows}
+    got = {n: by[n]["cls"] for n in by}
+    assert got == {"CD_01": "pipe", "F1_A1_Conc": "structure", "F1_B1_Conc": "structure", "WL_A_Brick": "wall", "AS_A_Tube": "steel",
+                   "EL_Sockets": "item", "EL_Sockets2": "item", "Gizmo": "other", "PC2_Walls_in": "finish",
+                   "RF_Bed_N": "roof", "RF_Bed_S": "roof", "UN_W1_A_Frame": "opening", "UN_D1_B_Frame": "opening",
+                   "UN_D1_B_Leaf": "item", "UN_D1_B_Hinges": "item", "SN_W_2": "pipe", "SN_X_2": "pipe"}, got
+    assert by["F1_A1_Conc"]["col"] == "T ST01 Footings" and "nozzles" not in by["F1_B1_Conc"]["spec"], by["F1_B1_Conc"]
+    assert sorted(o["kind"] for o in openings) == ["door", "window"], openings
+    assert by["SN_W_2"]["length"] > 1 and "length" not in by["SN_X_2"], (by["SN_W_2"], by["SN_X_2"])
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        report(rows, openings, {}, {}, dict(kind="construction", stages=["01"], specs=0, specs_with_table=0,
+                                            piece_specs=piece_specs(rows)))
+    text = out.getvalue()
+    sect, cur = {}, []
+    for ln in text.splitlines():
+        if ln.startswith("### "):
+            cur = sect.setdefault(ln[4:], [])
+        elif ln.startswith("- "):
+            cur.append(ln)
+    line = lambda col, head: next(ln for ln in sect[col] if ln.startswith(head))
+    f1 = line("T ST01 Footings", "- concrete F1 ×2 ")
+    assert '"grade": "St.240 ksc"' in f1 and '"volume": 0.6' in f1, f1
+    so = line("T ST06 Walls", "- piece SO ×2 ")
+    assert '"count": 3' in so and '"count_on": "1 of 2 pieces"' in so, so
+    assert '"area": 12.0' in line("T ST06 Walls", "- (no element) PC2_Walls_in ×1 "), sect
+    roof = line("T ST07 Roof", "- roof_tile RT1 ×2 ")
+    assert '"eave": 8.0' in roof and '"slope": 9.24' in roof, roof
+    assert '"count": 3' in line("T ST14 Doors Windows", "- piece DH1 ×1 ") and line("T ST14 Doors Windows", "- piece DR1 ×1 ")
+    assert "UN_W1_A_Glass" not in text and "## other (not classified — look at each before ignoring): Gizmo" in text, text
+    assert "## finish" not in text and "## roof" not in text, text   # staged rows are not listed twice
+    assert '"length": 1.0' in line("T ST12b Conduit", "- conduit 1/2 ×1 "), sect
+    assert piece_specs(rows) == 15 and "each stage section" in text.splitlines()[0], text.splitlines()[0]
     print("SELFTEST OK")
 
 
@@ -545,6 +756,7 @@ def main():
     rows, openings, lights, assets = measure()
     src = source([c.name for c in bpy.context.scene.collection.children_recursive],
                  os.path.dirname(bpy.path.abspath(bpy.data.filepath)))
+    src["piece_specs"] = piece_specs(rows)
     report(rows, openings, lights, assets, src)
     out = arg("--out")
     if out and (not out.lower().endswith(".json") or bpy.path.abspath(out) == bpy.data.filepath):

@@ -24,15 +24,16 @@ unit and price, and open only pages of the store the user named.
 
 This skill works on any house `.blend` made in Blender. A take-off down to every bar needs a house built stage by
 stage with the companion skill nuea-ai-blender-house. That skill leaves the nuea.ai channel's mark in the file: its
-naming (collections `<PROJ> STnn <name>`, `<PROJ> Walls` and `<PROJ> Openings`, objects `Str_*` and `Roof_*`) and a
-quantity spec per stage beside the `.blend`. This skill reads that mark, and the `## Source` line near the top of
+naming (collections `<PROJ> STnn <name>` with the piece names of its names contract, `<PROJ> Walls` and
+`<PROJ> Openings`, objects `Str_*` and `Roof_*`) and a spec on every piece of a construction model: what it is
+(`element`, `type`, the product in `th`) and what the stage counted (`count`, `length`, `area`). This skill reads that mark, and the `## Source` line near the top of
 `takeoff.md` says which kind of model the user has.
 
 ## Files
 
 | File | What |
 |---|---|
-| `scripts/blend_takeoff.py` | Measures a saved `.blend` headless and read-only: which kind of model it is (`## Source`), walls (net area, exterior share), openings, roof planes and edges, steel and rebar members by section, slabs, ceilings, structure volumes and piece counts, fixtures. `--selftest` |
+| `scripts/blend_takeoff.py` | Measures a saved `.blend` headless and read-only: which kind of model it is (`## Source`), a construction model's stages (`## Stages`: each piece's spec and measures, by element and type), walls (net area, exterior share), openings, roof planes and edges, steel and rebar members by section, slabs, ceilings, structure volumes and piece counts, fixtures. `--selftest` |
 | `scripts/build_boq.py` | Quantity file → `.xlsx` (openpyxl) or a GridCraft command script (`.jsonl`). Checks the file first and prints the totals and instalments the workbook must show. `--selftest` |
 | `scripts/card.py` | The การ์ดบ้าน tab `build_boq.py` puts first: price, baht per m², each category with a bar, the 7 instalments, the instalment check |
 | `scripts/instalments.py` | The แบ่งงวด and ตรวจก่อนจ่าย tabs `build_boq.py` adds: 7 instalments from the BOQ's own totals, the work-to-instalment table, the checklist |
@@ -63,9 +64,10 @@ Read the `## Source` line first. Tell the user once, in their language, how deta
 
 | `## Source` | What the take-off gets |
 |---|---|
-| construction model | Rebar bar by bar, concrete pour by pour, pipes and conduit run by run, all from the stage tables. Few questions |
-| construction model, spec files in an older format | Read the quantities the specs do hold, and cross-check them with `takeoff.md`. Anything neither one gives is flagged `⚠` |
-| construction model, no spec files | Ask where the `STnn_*_spec.md` files are: they belong beside the `.blend`. Without them, quantities come from the model's measures, and anything the model lacks is flagged `⚠` |
+| construction model, built stage by stage: each stage section … | Rebar bar by bar, concrete pour by pour, pipes, conduit and wire by size, every point and fitting, all from the `## Stages` sections. Few questions |
+| construction model (older version, no specs on the pieces), quantity tables in its spec files | Read the `## ปริมาณ` tables of the `STnn_*_spec.md` files first, and cross-check them with `takeoff.md` |
+| construction model (older version), spec files in an older format | Read the quantities the specs do hold, and cross-check them with `takeoff.md`. Anything neither one gives is flagged `⚠` |
+| construction model (older version), no spec files | Ask where the `STnn_*_spec.md` files are: they belong beside the `.blend`. Without them, quantities come from the model's measures, and anything the model lacks is flagged `⚠` |
 | sales model | Walls, openings, roof and ceilings, recognised by name. Structure, rebar, pipes and wiring come from the drawings or a typical layout, flagged `⚠` |
 | not made with nuea-ai-blender-house | Sizes come from the geometry and names are guessed. More `⚠` rows and more questions |
 
@@ -73,17 +75,29 @@ When it is not a construction model, carry on: this skill does not need the comp
 built stage by stage with nuea-ai-blender-house is what gives every bar, then do not bring it up again.
 
 The script knows the object names of the nuea-ai-blender-house skill; in any other model most objects land under
-`## other` with their size. Assign every name there to a BOQ row or dismiss it in one line. Distrust: a wing roof's
+`## other` with their size. Assign every name there to a BOQ row or dismiss it in one line. Distrust (models not built stage by stage): a wing roof's
 hip plane keeps its buried part (use the tile mesh), an eave box spans the whole roof plan, render lights are not
 electrical points, hidden objects are counted.
 
 **A model built stage by stage with the nuea-ai-blender-house skill** has collections named `<PROJ> STnn …` and a
-`STnn_<name>_spec.md` file per stage beside the `.blend`. Each spec holds that stage's quantity table (headed
-`## ปริมาณ` in models built with the current version of that skill; older specs name it differently), already
-checked against the model by the stage's own selfcheck. Read those tables first: they are the primary source for
-step 3 (rebar by bar, concrete by pour, pipes and conduit by run), and `takeoff.md` is the cross-check. Most staged
-objects list under `## other` in `takeoff.md`: that is expected, not a gap. A spec and the model disagree → say so
-and ask which one is current.
+spec on every piece, written and checked by the stage that built it. The model is the one source of its quantities:
+a nuea-ai-draftcad drawing set of the same house is drawn from the same pieces, so it repeats them rather than
+checking them. `takeoff.md` shows each stage under `## Stages` as `### <PROJ> STnn <name>`, one line per element and
+type: `×n` pieces, then `spec` (the words the pieces share: the product `th`, `grade`, `bar`, `stock`, `per_m2`,
+`waste` …, and the stage's own `count` / `length` m / `area` m2 summed) and `measured` (the geometry summed: concrete
+`volume`, bar and pipe `length`, `members` by section, a thin layer's `face`). Take step 3 from the `spec` quantities
+where the stage wrote them and from `measured` where it did not (concrete, sand, excavation by `volume`; bars by
+`length` and `bar`). A spec and the geometry that disagree by more than rounding → say so and ask which is current.
+A `th` that says where the quantity sits instead (`ปริมาณอยู่ที่ EL_Box2x4`) is counted there, not twice. `count`
+counts the pieces the stage modelled: read `th` for what one bought unit is (a two-piece WC, pan and tank, is
+`count` 2 and one WC; a kitchen top cast in 4 parts is one counter). Openings
+also appear under `## Openings`, one per frame with its code (D1, W2) and size; a window's glass, sash and screens are
+in the unit its frame's `th` names, while a door's leaf, handle, hinges and stop have lines of their own. A piece in a
+stage with no `element` gets a line `(no element) <name>` with whatever spec it has (a second paint coat's `area`):
+read it like the others. The roof area is the `roof_tile` line (it carries the tiles per m² and the waste);
+`(no element) RF_Tiles` measures the laid courses with their laps and is a cross-check only. The only objects left
+under `## other` are display parts (grid lines, the roof cut shape, grout and rubber shown on tiles, knock-outs):
+dismiss them in one line each. An older model whose pieces carry no spec falls back to the rows above.
 
 ### 3. Quantities
 Read `references/takeoff-rules.md` and `references/qty-format.md`, then write `<house folder>/boq/<name>_qty.json`
