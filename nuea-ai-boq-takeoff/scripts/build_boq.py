@@ -5,6 +5,7 @@
     python3 build_boq.py <qty.json> --jsonl boq.jsonl     # then: gridcraft-cli run --script boq.jsonl --out BOQ.xlsx
     python3 build_boq.py <qty.json> --out T.xlsx --blank  # same rows, no quantities or prices (an empty template)
     python3 build_boq.py <qty.json> --out BOQ.xlsx --numbers  # for Apple Numbers (GridCraft cannot read that file)
+    python3 build_boq.py <qty.json> --out BOQ.xlsx --no-instalments  # the BOQ alone: no แบ่งงวด / ตรวจก่อนจ่าย tabs
     An existing --out file is refused (the user may have typed prices into it); add --force to replace it.
     python3 build_boq.py --selftest
 
@@ -173,8 +174,9 @@ def expected(d):
     return out
 
 
-def ops(d, blank=False, numbers=False):
-    """The workbook as a list of (command, params): GridCraft's command names, replayed by write_xlsx too."""
+def ops(d, blank=False, numbers=False, pay=True):
+    """The workbook as a list of (command, params): GridCraft's command names, replayed by write_xlsx too.
+    pay=False leaves out the แบ่งงวด and ตรวจก่อนจ่าย tabs (the user asked for the BOQ only, so far)."""
     p = d.get("project") or {}
     title = p.get("title", "ใบประมาณราคา (BOQ)")
     rates = {**RATES, **(d.get("rates") or {})}
@@ -218,7 +220,7 @@ def ops(d, blank=False, numbers=False):
     names = [s["name"] for s in d["sheets"]]
 
     cmd("sheet.rename", name=info_sheet if has_info else "สรุปราคา")
-    for i, name in enumerate((["สรุปราคา"] if has_info else []) + list(instalments.SHEETS) + names):
+    for i, name in enumerate((["สรุปราคา"] if has_info else []) + (list(instalments.SHEETS) if pay else []) + names):
         cmd("home.insertSheet", name=name, before=i + 1 if has_info else i + 2)
 
     totals = {}   # sheet → (row of the sheet total, row of the customer-supplied value)
@@ -406,8 +408,9 @@ def ops(d, blank=False, numbers=False):
 
     # ---- แบ่งงวด and ตรวจก่อนจ่าย (scripts/instalments.py)
     ns = SimpleNamespace(**{**globals(), "sheet_ref": ref})
-    instalments.ops(ns, cmd, put, band, header_block, index)
-    card.ops(ns, cmd, put, band, header_block, names)
+    if pay:
+        instalments.ops(ns, cmd, put, band, header_block, index)
+    card.ops(ns, cmd, put, band, header_block, names, pay=pay)
     cmd("sheet.activate", sheet=card.SHEET)
     return out
 
@@ -633,6 +636,21 @@ def selftest():
         ws = wb["งานโครงสร้าง"]
         assert ws["C7"].value is None and ws["E7"].value is None and ws["B7"].value == "  คอนกรีต St.240 ksc"
         assert "ข้อมูลโครงการ" not in wb.sheetnames, wb.sheetnames   # a blank template carries no house data
+        # the BOQ alone (--no-instalments): the same totals, no instalment tabs, a card without the strip
+        write_xlsx(ops(d, pay=False), x)
+        wb = load_workbook(x)
+        assert wb.sheetnames == ["การ์ดบ้าน", "สรุปราคา", "งานโครงสร้าง", "งานสถาปัตยกรรม", "งานสุขาภิบาล", "งานระบบไฟฟ้า"], wb.sheetnames
+        card = wb["การ์ดบ้าน"]
+        assert card["A6"].value == "='สรุปราคา'!E22" and card["G6"].value == "ยังไม่ได้แบ่งงวด" and card["A14"].value is None
+        formulas = [c.value for ws in wb.worksheets for row in ws.iter_rows() for c in row
+                    if isinstance(c.value, str) and c.value.startswith("=")]
+        assert formulas and not any("แบ่งงวด" in f or "ตรวจก่อนจ่าย" in f for f in formulas)   # no tab points at a missing one
+        q, x2 = os.path.join(tmp, "q.json"), os.path.join(tmp, "only.xlsx")   # the same through the command line
+        with open(q, "w", encoding="utf-8") as fh:
+            json.dump(d, fh, ensure_ascii=False)
+        main([q, "--out", x2, "--no-instalments"])
+        assert load_workbook(x2).sheetnames == wb.sheetnames
+        assert wb["สรุปราคา"]["E22"].value == "=E20+E21" and card["A23"].value.startswith("รายละเอียดอยู่ที่แท็บ สรุปราคา และแท็บหมวดงาน")
     # instalments: keyword rules on the example house's sections, then the payment rules on the test file
     st = instalments.stage_of
     assert [st(0, n)[0] for n in ("งานฐานราก", "งานพื้นชั้นที่ 1", "งานโครงหลังคาและวัสดุมุงหลังคา", "งานโรงรถ")] == [1, 1, 2, 2]
@@ -706,7 +724,8 @@ def main(argv):
     if argv == ["--selftest"]:
         return selftest()
     blank, force, numbers = "--blank" in argv, "--force" in argv, "--numbers" in argv
-    args = [a for a in argv if a not in ("--blank", "--force", "--numbers")]
+    pay = "--no-instalments" not in argv
+    args = [a for a in argv if a not in ("--blank", "--force", "--numbers", "--no-instalments")]
     opt = dict(zip(args[1::2], args[2::2]))
     if len(args) < 3 or len(args) % 2 == 0 or not opt or set(opt) - {"--out", "--jsonl"} or len(opt) != len(args) // 2:
         sys.exit(__doc__)
@@ -726,7 +745,7 @@ def main(argv):
         quoted = [s["name"] for s in d["sheets"] if numbers and sheet_ref(s["name"], True).startswith("'")]
         if quoted:
             sys.exit(f"build_boq: ไฟล์สำหรับ Numbers ต้องใช้ชื่อชีตคำเดียว ไม่มีช่องว่างหรือเครื่องหมาย: {quoted}")
-        op_list = ops(d, blank=blank, numbers=numbers)
+        op_list = ops(d, blank=blank, numbers=numbers, pay=pay)
         e = expected(d)
     except (OSError, ValueError, KeyError, TypeError, IndexError, AttributeError) as err:
         sys.exit(f"build_boq: {args[0]}: {err}")
@@ -746,6 +765,9 @@ def main(argv):
         for sh in e["sheets"]:
             print(f'  {sh["name"]}: วัสดุ {sh["material"]:,.2f} · ค่าแรง {sh["labour"]:,.2f} · ลูกค้าจัดหา {sh["customer"]:,.2f}')
         print(f'  รวมงานก่อสร้าง {e["subtotal"]:,.2f} · รวมทั้งสิ้น {e["total"]:,.2f} บาท · {e["per_m2"]:,} บาท/ตร.ม.')
+        if not pay:
+            print("  ยังไม่ได้แบ่งงวด (--no-instalments)")
+            return
         k = instalments.expected(d, e, SimpleNamespace(**globals()))
         print("  แบ่งงวด (ล่วงหน้าและเงินประกัน 5% ตามค่าตั้งต้น): ล่วงหน้า " + f'{k["advance"]:,.2f}')
         for i, (sh, a, pd) in enumerate(zip(k["share"], k["amount"], k["paid"]), 1):

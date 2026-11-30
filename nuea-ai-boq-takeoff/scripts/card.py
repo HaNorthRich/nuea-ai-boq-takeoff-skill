@@ -15,8 +15,9 @@ def bar(share):
     return f'IF(ISNUMBER({share}),REPT("█",ROUND({share}*{BAR},0)),"")'
 
 
-def ops(b, cmd, put, band, header_block, names):
-    """Append the card tab (b: build_boq's names; names: the four work category sheets, in order)."""
+def ops(b, cmd, put, band, header_block, names, pay=True):
+    """Append the card tab (b: build_boq's names; names: the four work category sheets, in order).
+    pay=False: a BOQ built before the instalments (build_boq --no-instalments): no check tile, no strip."""
     from instalments import PAY
     ref = b.sheet_ref
     S, P = ref("สรุปราคา"), ref(PAY)
@@ -31,7 +32,9 @@ def ops(b, cmd, put, band, header_block, names):
 
     # four tiles: label above, big number below
     tiles = [("ราคารวมทั้งสิ้น (บาท)", f"={S}!E22", b.MONEY), ("ราคาต่อตารางเมตร (บาท)", f"={S}!C25", "#,##0"),
-             ("พื้นที่ใช้สอย (ตร.ม.)", f"={S}!C24", "#,##0.00"), ("ตรวจยอดแบ่งงวด", f'=IF(LEFT({P}!E6,1)="⚠","⚠ ดูแท็บแบ่งงวด",{P}!E6)', None)]   # short: the full reason is on แบ่งงวด
+             ("พื้นที่ใช้สอย (ตร.ม.)", f"={S}!C24", "#,##0.00"),
+             ("ตรวจยอดแบ่งงวด", f'=IF(LEFT({P}!E6,1)="⚠","⚠ ดูแท็บแบ่งงวด",{P}!E6)', None) if pay   # short: the full reason is on แบ่งงวด
+             else ("แบ่งงวด", "ยังไม่ได้แบ่งงวด", None)]
     for i, (label, formula, fmt) in enumerate(tiles):
         a, z = "ACEG"[i], "BDFH"[i]
         put(f"{a}5", [[label], [formula]])
@@ -64,6 +67,17 @@ def ops(b, cmd, put, band, header_block, names):
     cmd("home.rowHeight", rows="9:12", height=24)
 
     # the instalments as a strip: number, what is built, share of the work, the payment
+    if pay:
+        strip(b, cmd, put, band, P)
+    detail = "สรุปราคา · แบ่งงวด · ตรวจก่อนจ่าย" if pay else "สรุปราคา และแท็บหมวดงาน"
+    put("A22", [["อ่านยังไง: ทุกตัวเลขในหน้านี้เป็นสูตรที่ดึงจากแท็บอื่น แก้ราคาในแท็บหมวดงาน หน้านี้เปลี่ยนตามเอง"],
+                [f"รายละเอียดอยู่ที่แท็บ {detail} · ตัวเลขเป็นค่าประมาณ ต้องให้วิศวกรหรือผู้ประมาณราคาตรวจก่อนใช้จริง"],
+                [None], [CREDIT]])
+    finish(b, cmd)
+
+
+def strip(b, cmd, put, band, P):
+    """The 7 instalments as a strip under the categories (rows 14–20)."""
     put("A14", [["แบ่งจ่าย 7 งวด ตามลำดับก่อสร้าง"]])
     band("A14:H14", b.INK)
     put("A15", [["งวด", *range(1, 8)], ["งาน", *STAGE_SHORT],
@@ -89,9 +103,9 @@ def ops(b, cmd, put, band, header_block, names):
                  f'&ROUND({P}!C8*100,1)&"% คืนเมื่อครบ "&{P}!C9&" เดือนหลังรับมอบ"']])
     cmd("home.fontColor", range="A20", color=b.MUTED)
 
-    put("A22", [["อ่านยังไง: ทุกตัวเลขในหน้านี้เป็นสูตรที่ดึงจากแท็บอื่น แก้ราคาในแท็บหมวดงาน หน้านี้เปลี่ยนตามเอง"],
-                ["รายละเอียดอยู่ที่แท็บ สรุปราคา · แบ่งงวด · ตรวจก่อนจ่าย · ตัวเลขเป็นค่าประมาณ ต้องให้วิศวกรหรือผู้ประมาณราคาตรวจก่อนใช้จริง"],
-                [None], [CREDIT]])
+
+def finish(b, cmd):
+    """Fonts, widths and page setup of the card tab."""
     cmd("home.fontColor", range="A22:A25", color=b.MUTED)
     cmd("home.italic", range="A25", on=True)
     cmd("home.fontName", range="A1:H25", name=b.FONT)

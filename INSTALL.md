@@ -116,6 +116,9 @@ Without openpyxl, replace the first and last `python3 …` parts with
 2. Then try: `ถอด BOQ บ้านหลังนี้ให้หน่อย <path ของไฟล์ .blend>`.
 3. Tell the user once: the quantities are an estimate for pricing, and an engineer or quantity surveyor must check
    them before material is ordered or a contract is signed.
+4. For today's ไทวัสดุ prices (SKILL.md step 4, the recommended price source), Claude needs the Claude in Chrome
+   extension connected to the user's Chrome. Without it the skill still works with the user's own price list or no
+   prices.
 
 **Done when** the user has the steps above and every check in steps 0–5 passed (openpyxl and GridCraft may be skipped
 by choice).
