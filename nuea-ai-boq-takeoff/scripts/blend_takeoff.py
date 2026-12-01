@@ -374,7 +374,7 @@ def measure(skip=SKIP):
         bm = world_bm(o, dg)
         row["area"] = {k: r(v) for k, v in faces(bm).items() if v > 0.005}
         if cls in ("structure", "slab", "column_beam", "rebar"):
-            row["volume"] = r(abs(bm.calc_volume()), 3)
+            row["volume"] = r(abs(bm.calc_volume()), 5)   # 5 places: a stage sums many small pieces (a 0.0605 m3 pad × 12)
         if cls == "wall":
             ax = 0 if row["dims"][0] < row["dims"][1] else 1
             n = Vector((1, 0, 0)) if ax == 0 else Vector((0, 1, 0))
@@ -695,6 +695,8 @@ def selftest():
     piece("F1_A1_Conc", [(0, 0, -1, 1, 1, -0.7)], "ST01", element="concrete", type="F1", grade="St.240 ksc")
     piece("F1_B1_Conc", [(3, 0, -1, 4, 1, -0.7)], "ST01", element="concrete", type="F1", grade="St.240 ksc",
           nozzles="[[1, 2]]")
+    for i in range(12):   # twelve 0.0605 m3 pads: the sum is 0.726, not twelve rounded pieces
+        piece(f"F1_P{i}_Lean", [(20 + 2 * i, 0, -1.05, 21.1 + 2 * i, 1.1, -1)], "ST01", element="lean_concrete", type="F1")
     piece("WL_A_Brick", [(0, -0.05, 0, 4, 0.05, 3)], "ST06", element="masonry", type="WL")
     piece("AS_A_Tube", [(0, -0.05, 3, 4, 0.05, 3.1)], "ST06", element="steel", type="AS")
     piece("EL_Sockets", [(1, 0.05, 0.3, 1.1, 0.07, 0.4)], "ST06", element="piece", type="SO", count=3)
@@ -715,6 +717,8 @@ def selftest():
     rows, openings, *_ = measure(skip=[])
     by = {x["name"]: x for x in rows}
     got = {n: by[n]["cls"] for n in by}
+    assert {n: c for n, c in got.items() if "_Lean" in n} == {f"F1_P{i}_Lean": "structure" for i in range(12)}, got
+    got = {n: c for n, c in got.items() if "_Lean" not in n}
     assert got == {"CD_01": "pipe", "F1_A1_Conc": "structure", "F1_B1_Conc": "structure", "WL_A_Brick": "wall", "AS_A_Tube": "steel",
                    "EL_Sockets": "item", "EL_Sockets2": "item", "Gizmo": "other", "PC2_Walls_in": "finish",
                    "RF_Bed_N": "roof", "RF_Bed_S": "roof", "UN_W1_A_Frame": "opening", "UN_D1_B_Frame": "opening",
@@ -736,6 +740,7 @@ def selftest():
     line = lambda col, head: next(ln for ln in sect[col] if ln.startswith(head))
     f1 = line("T ST01 Footings", "- concrete F1 ×2 ")
     assert '"grade": "St.240 ksc"' in f1 and '"volume": 0.6' in f1, f1
+    assert '"volume": 0.726,' in line("T ST01 Footings", "- lean_concrete F1 ×12 "), sect["T ST01 Footings"]
     so = line("T ST06 Walls", "- piece SO ×2 ")
     assert '"count": 3' in so and '"count_on": "1 of 2 pieces"' in so, so
     assert '"area": 12.0' in line("T ST06 Walls", "- (no element) PC2_Walls_in ×1 "), sect
@@ -745,7 +750,7 @@ def selftest():
     assert "UN_W1_A_Glass" not in text and "## other (not classified — look at each before ignoring): Gizmo" in text, text
     assert "## finish" not in text and "## roof" not in text, text   # staged rows are not listed twice
     assert '"length": 1.0' in line("T ST12b Conduit", "- conduit 1/2 ×1 "), sect
-    assert piece_specs(rows) == 15 and "each stage section" in text.splitlines()[0], text.splitlines()[0]
+    assert piece_specs(rows) == 27 and "each stage section" in text.splitlines()[0], text.splitlines()[0]
     print("SELFTEST OK")
 
 
