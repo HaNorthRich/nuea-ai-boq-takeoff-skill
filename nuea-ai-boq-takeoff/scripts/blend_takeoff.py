@@ -167,7 +167,8 @@ def ancestors(o):
 
 
 # The Specs table of model-names.md: a piece's `element` gives how it is measured. A new element falls through to the
-# name rules below and, unknown there, lands in "## other" for a person to look at.
+# name rules below; unknown there too, a staged piece that says what it is (`th`) is listed under its stage as an item,
+# and only a piece with no such spec lands in "## other" for a person to look at.
 ELEMENT = {e: cls for cls, es in (
     ("structure", "concrete lean_concrete sand fill excavation plank screed"),   # volume
     ("rebar", "rebar ties stirrups mesh ladder"),                                # bars by section
@@ -199,11 +200,14 @@ def classify(o, cols, spec=None):
     n = o.name
     staged = any(STAGE.search(c) for c in cols)   # "<PROJ> ST06 Walls" is a stage, not the sales model's walls
     el = (spec or {}).get("element")
+    # a word outside the contract's list on a piece the stage described (a base plate, anchor bolts, wall dowels)
+    unlisted = staged and isinstance(el, str) and el.strip() and el not in ELEMENT and bool((spec or {}).get("th"))
     if staged and n.startswith("UN_"):   # contract opening: its frame stands for it in ## Openings
         if n.endswith("_Frame"):
             return "opening"
-        if el not in ELEMENT:   # glass, sash, screens: part of the window unit the frame's spec names
-            return None         # (a door's leaf, hinges, stop carry their own spec and fall through)
+        if el not in ELEMENT and not (unlisted and any(num((spec or {}).get(k)) for k in QTY)):
+            return None   # glass, sash, screens: part of the window unit the frame's spec names (a door's leaf, hinges,
+                          # stop carry their own spec and fall through; so does an unlisted part the stage counted)
     if el in ELEMENT:
         return ELEMENT[el]
     if re.match(r"(PR|PF|PC\d*)_", n):   # paint shown on the faces; the stage's quantity sits on its *_Qty / PF_* piece
@@ -240,7 +244,7 @@ def classify(o, cols, spec=None):
         return "finish"
     if re.match(r"(Kit|Fx|Bath|Shower|Counter|Sink|Basin)", n):
         return "fixture"
-    return "other"
+    return "item" if unlisted else "other"   # after the name rules: a piece they know keeps its own measures
 
 
 STAGE = re.compile(r"(?:^|\s)ST(\d{2})[a-z]?(?:\s|$)")   # ST12b Conduit is a stage too
@@ -702,6 +706,7 @@ def selftest():
     piece("EL_Sockets", [(1, 0.05, 0.3, 1.1, 0.07, 0.4)], "ST06", element="piece", type="SO", count=3)
     piece("EL_Sockets2", [(2, 0.05, 0.3, 2.1, 0.07, 0.4)], "ST06", element="piece", type="SO")   # no count: partial
     piece("Gizmo", [(9, 9, 0, 9.1, 9.1, 0.1)], "ST06", element="gizmo", type="G1")
+    piece("C1_A1_Dowels", [(9, 8, 0, 9.3, 8.01, 0.01)], "ST06", element="dowel", type="C1", th="เหล็กหนวดกุ้ง", count=14)
     piece("PC2_Walls_in", [(0, 0.05, 0, 4, 0.06, 3)], "ST06", area=12.0)                     # staged, no element
     h = math.tan(math.radians(30))
     plane("RF_Bed_N", ((0, 0, 3), (4, 0, 3), (4, 1, 3 + h), (0, 1, 3 + h)), "ST07", element="roof_tile", type="RT1")
@@ -711,6 +716,8 @@ def selftest():
     piece("UN_D1_B_Frame", [(3.0, -0.05, 0, 3.8, 0.05, 2)], "ST14", element="piece", type="DF1")
     piece("UN_D1_B_Leaf", [(3.05, -0.02, 0, 3.75, 0.02, 1.95)], "ST14", element="piece", type="DR1")
     piece("UN_D1_B_Hinges", [(3.05, 0.02, 0.2, 3.06, 0.03, 1.8)], "ST14", element="piece", type="DH1", count=3)
+    piece("UN_D1_B_Lock", [(3.7, 0.02, 1.0, 3.72, 0.03, 1.1)], "ST14", element="lockset", type="LK1", th="กุญแจลูกบิด", count=1)
+    piece("UN_W1_A_Seal", [(1.5, 0.006, 1, 2.5, 0.008, 2)], "ST14", element="seal", th="ยางขอบกระจก")   # described, not counted
     piece("SN_W_2", [(5, 0, 0, 6, 0.06, 0.06)], "ST16", element="pipe", type="W_2", od_m=0.06)
     piece("SN_X_2", [(5, 1, 0, 6, 1.06, 0.06)], "ST16", element="pipe", type="X_2", od_m="0.06")   # bad od: no crash
     piece("CD_01", [(5, 2, 0, 6, 2.02, 0.02)], "ST12b", element="conduit", type="1/2", length=1.0)
@@ -720,9 +727,9 @@ def selftest():
     assert {n: c for n, c in got.items() if "_Lean" in n} == {f"F1_P{i}_Lean": "structure" for i in range(12)}, got
     got = {n: c for n, c in got.items() if "_Lean" not in n}
     assert got == {"CD_01": "pipe", "F1_A1_Conc": "structure", "F1_B1_Conc": "structure", "WL_A_Brick": "wall", "AS_A_Tube": "steel",
-                   "EL_Sockets": "item", "EL_Sockets2": "item", "Gizmo": "other", "PC2_Walls_in": "finish",
+                   "EL_Sockets": "item", "EL_Sockets2": "item", "Gizmo": "other", "C1_A1_Dowels": "item", "PC2_Walls_in": "finish",
                    "RF_Bed_N": "roof", "RF_Bed_S": "roof", "UN_W1_A_Frame": "opening", "UN_D1_B_Frame": "opening",
-                   "UN_D1_B_Leaf": "item", "UN_D1_B_Hinges": "item", "SN_W_2": "pipe", "SN_X_2": "pipe"}, got
+                   "UN_D1_B_Leaf": "item", "UN_D1_B_Hinges": "item", "UN_D1_B_Lock": "item", "SN_W_2": "pipe", "SN_X_2": "pipe"}, got
     assert by["F1_A1_Conc"]["col"] == "T ST01 Footings" and "nozzles" not in by["F1_B1_Conc"]["spec"], by["F1_B1_Conc"]
     assert sorted(o["kind"] for o in openings) == ["door", "window"], openings
     assert by["SN_W_2"]["length"] > 1 and "length" not in by["SN_X_2"], (by["SN_W_2"], by["SN_X_2"])
@@ -741,16 +748,18 @@ def selftest():
     f1 = line("T ST01 Footings", "- concrete F1 ×2 ")
     assert '"grade": "St.240 ksc"' in f1 and '"volume": 0.6' in f1, f1
     assert '"volume": 0.726,' in line("T ST01 Footings", "- lean_concrete F1 ×12 "), sect["T ST01 Footings"]
+    assert '"count": 14' in line("T ST06 Walls", "- dowel C1 ×1 "), sect["T ST06 Walls"]   # an unlisted element is still reported
     so = line("T ST06 Walls", "- piece SO ×2 ")
     assert '"count": 3' in so and '"count_on": "1 of 2 pieces"' in so, so
     assert '"area": 12.0' in line("T ST06 Walls", "- (no element) PC2_Walls_in ×1 "), sect
     roof = line("T ST07 Roof", "- roof_tile RT1 ×2 ")
     assert '"eave": 8.0' in roof and '"slope": 9.24' in roof, roof
     assert '"count": 3' in line("T ST14 Doors Windows", "- piece DH1 ×1 ") and line("T ST14 Doors Windows", "- piece DR1 ×1 ")
+    assert '"count": 1' in line("T ST14 Doors Windows", "- lockset LK1 ×1 ") and "UN_W1_A_Seal" not in text, sect
     assert "UN_W1_A_Glass" not in text and "## other (not classified — look at each before ignoring): Gizmo" in text, text
     assert "## finish" not in text and "## roof" not in text, text   # staged rows are not listed twice
     assert '"length": 1.0' in line("T ST12b Conduit", "- conduit 1/2 ×1 "), sect
-    assert piece_specs(rows) == 27 and "each stage section" in text.splitlines()[0], text.splitlines()[0]
+    assert piece_specs(rows) == 29 and "each stage section" in text.splitlines()[0], text.splitlines()[0]
     print("SELFTEST OK")
 
 

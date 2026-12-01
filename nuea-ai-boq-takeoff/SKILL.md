@@ -115,8 +115,13 @@ also appear under `## Openings`, one per frame with its code (D1, W2) and size; 
 in the unit its frame's `th` names, while a door's leaf, handle, hinges and stop have lines of their own. A piece in a
 stage with no `element` gets a line `(no element) <name>` with whatever spec it has (a second paint coat's `area`):
 read it like the others. The roof area is the `roof_tile` line (it carries the tiles per m² and the waste);
-`(no element) RF_Tiles` measures the laid courses with their laps and is a cross-check only. The only objects left
-under `## other` are display parts (grid lines, the roof cut shape, grout and rubber shown on tiles, knock-outs):
+`(no element) RF_Tiles` measures the laid courses with their laps and is a cross-check only. A piece whose `element` is a word outside the
+contract's list (a base plate, anchor bolts, wall dowels, the setting-out area on the grid) still gets its line when it
+carries `th`: take its quantity from the spec (`count`, `length` or `area`; the geometry gives only areas and a piece
+count), and ask when the spec holds none. A door or window part (`UN_…`) with such a word is listed only when its spec
+also holds a quantity; before adding it, read its frame's `th`: when the unit named there already includes the part
+(glass, screens), leave the line out. The only objects left
+under `## other` are display parts with no spec (the roof cut shape, grout and rubber shown on tiles, knock-outs):
 dismiss them in one line each. An older model whose pieces carry no spec falls back to the rows above.
 
 ### 3. Quantities
