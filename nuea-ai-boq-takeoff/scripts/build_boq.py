@@ -30,6 +30,21 @@ NAVY, GREEN, SAND, MINT, INK, GREY, AMBER, MUTED = "#1D1D1F", "#1D1D1F", "#ECECE
 YELLOW, OK, INPUT = "#FFD60A", "#1F7A4D", "#FFF4C2"   # accent · a passed check · a cell the user may change
 BACKUP = "ราคาสำรอง"   # in a priced row's note: the price is from prices/backup_prices.csv, not from a store
 ASK = "สืบราคาจากร้านค้าเอง"   # in a row's note: no store searched sells it → the empty price cell is highlighted
+# (words in a priced row's note, the ที่มาราคา column's word, what it means). The first match wins: the user's own
+# price, then the least sure source, so a note that also names the store product it was worked out from is not "ร้าน"
+SOURCES = (("ราคาของผู้ใช้", "ผู้ใช้", "ราคาที่ผู้ใช้ให้มาเอง"),
+           ("ราคาประมาณ", "ประมาณ", "ไม่มีแหล่งใดให้ราคาของรายการนี้ จึงใช้ตัวเลขที่ใกล้ที่สุดเท่าที่มี ตามหมายเหตุของแถว ต้องสืบราคาก่อนใช้"),
+           (BACKUP, "สำรอง", "ราคาอ้างอิงจากแม่แบบของผู้รับเหมารายหนึ่ง ไม่ใช่ราคาร้าน"),
+           ("ราคาประกอบ", "ประกอบ", "รวมจากราคาชิ้นส่วนหรือวัสดุที่ร้านขาย ตามสูตรในหมายเหตุของแถว"),
+           ("ราคาขนาดใกล้เคียง", "ใกล้เคียง", "คิดจากสินค้าขนาดใกล้เคียงที่ร้านขาย ตามความยาว พื้นที่ หรือน้ำหนัก"),
+           ("ราคาเทียบเท่า", "เทียบเท่า", "ราคาร้านของสินค้าชนิดและขนาดเดียวกัน คนละยี่ห้อหรือรุ่นกับที่แบบระบุ"),
+           ("ไทวัสดุ #", "ร้าน", "ราคาร้านของสินค้าตามที่แบบระบุ"))
+NO_SOURCE = "ไม่ระบุ"   # a priced row whose note names no source
+ORDER = [w for _, w, _ in reversed(SOURCES)] + [NO_SOURCE]   # as shown: the store first, the least sure last
+ROUGH = "ประมาณ"   # the last rung: a figure of something else, the nearest there is
+LAB_EST = "ค่าแรงประมาณ"   # in a note: labour for work the labour list has no line for
+ESTIMATE = ("เทียบเท่า", "ใกล้เคียง", "ประกอบ")   # a store price of another product or size than the row names
+LOW = "⚠ ความมั่นใจต่ำ"   # in a priced row's note: the conversion crosses a kind or goes far from the priced size
 MONEY = "#,##0.00"
 # Thai text needs a Thai font or it sits off the digit baseline in GridCraft
 FONT = {"darwin": "Sukhumvit Set", "win32": "Leelawadee UI"}.get(sys.platform, "Noto Sans Thai")
@@ -38,7 +53,7 @@ RATES = {"overhead": 0.05, "profit": 0.10, "vat": 0.07}   # sample defaults: set
 RESERVED = ("สรุปราคา", "ข้อมูลโครงการ", card.SHEET, *instalments.SHEETS)
 FORMULA = re.compile("[\\s\u200b-\u200f\u2060\ufeff\u00ad\\x00-\\x1f]*(=|\\+|@|-(?=\\S))")   # what a spreadsheet may read as a formula
 HEAD = ["ลำดับ", "รายการ", "ปริมาณ", "หน่วย", "ราคาวัสดุ\n(บาท/หน่วย)", "รวมค่าวัสดุ\n(บาท)", "ค่าแรง\n(บาท/หน่วย)",
-        "รวมค่าแรง\n(บาท)", "รวมทั้งสิ้น\n(บาท)", "หมายเหตุ · ที่มาของตัวเลข", "ผู้จัดหา"]
+        "รวมค่าแรง\n(บาท)", "รวมทั้งสิ้น\n(บาท)", "หมายเหตุ · ที่มาของตัวเลข", "ผู้จัดหา", "ที่มาราคา\nวัสดุ"]
 
 
 def sheet_ref(name, numbers=False):
@@ -147,8 +162,37 @@ def check(d):
 
 def from_backup(d):
     """(count, baht) of the material prices taken from the backup price form."""
-    m = [r2(q * e) for _, _, (lab, q, u, e, g, note, sup) in rows_of(d) if q is not None and e is not None and sup != CUSTOMER and BACKUP in (note or "")]
+    m = [r2(q * e) for _, _, (lab, q, u, e, g, note, sup) in rows_of(d) if q is not None and sup != CUSTOMER and source(e, note) == "สำรอง"]   # an estimate worked out from a form line is ประมาณ
     return len(m), sum(m)
+
+
+def est_labour(d):
+    """(count, baht) of the labour figures whose note says they are an estimate."""
+    m = [r2(q * g) for _, _, (lab, q, u, e, g, note, sup) in rows_of(d) if q is not None and g and LAB_EST in (note or "")]
+    return len(m), sum(m)
+
+
+def low_conf(d):
+    """(count, baht) of the priced material rows whose note says the price is a low-confidence estimate."""
+    m = [r2(q * e) for _, _, (lab, q, u, e, g, note, sup) in rows_of(d) if q is not None and e is not None and sup != CUSTOMER and LOW in (note or "")]
+    return len(m), sum(m)
+
+
+def source(e, note):
+    """The ที่มาราคา word of a row: where its material price came from ("" while the price is empty)."""
+    if e is None:
+        return ""
+    return next((word for mark, word, _ in SOURCES if mark in (note or "")), NO_SOURCE)
+
+
+def by_source(d):
+    """{ที่มาราคา word: (rows, baht)} of the priced material rows; the customer's own are left out, as in the total."""
+    out = {}
+    for _, _, (lab, q, u, e, g, note, sup) in rows_of(d):
+        if q is not None and e is not None and sup != CUSTOMER:
+            n, baht = out.get(source(e, note), (0, 0.0))
+            out[source(e, note)] = (n + 1, r2(baht + r2(q * e)))
+    return out
 
 
 def to_ask(d):
@@ -241,18 +285,18 @@ def ops(d, blank=False, numbers=False, pay=True):
     for no, sheet in enumerate(d["sheets"]):
         name = sheet["name"]
         cmd("sheet.activate", sheet=name)
-        header_block(sheet["title"], "K")
+        header_block(sheet["title"], "L")
         put("A5", [HEAD])
-        band("A5:K5", GREEN)
-        cmd("home.wrapText", range="A5:K5", on=True)
-        cmd("home.alignCenter", range="A5:K5")
-        cmd("home.alignMiddle", range="A5:K5")
+        band("A5:L5", GREEN)
+        cmd("home.wrapText", range="A5:L5", on=True)
+        cmd("home.alignCenter", range="A5:L5")
+        cmd("home.alignMiddle", range="A5:L5")
         cmd("home.rowHeight", rows="5:5", height=40)
         r, sec_totals, warn, first_item = 6, [], [], 6
         for sec in sheet["sections"]:
             code, sname = sec["code"], sec["name"]
             put(f"A{r}", [[code, sname]])
-            band(f"A{r}:K{r}", SAND, INK)
+            band(f"A{r}:L{r}", SAND, INK)
             cmd("home.fillColor", range=f"A{r}", color=YELLOW)
             cmd("home.alignCenter", range=f"A{r}")
             r += 1
@@ -263,10 +307,10 @@ def ops(d, blank=False, numbers=False, pay=True):
                 if blank:
                     q = e = g = None
                     note = ""
-                put(f"A{r}", [["", "  " + lab, q, u, e, F(r), g, H(r), I(r), note or "", sup or ""]])
+                put(f"A{r}", [["", "  " + lab, q, u, e, F(r), g, H(r), I(r), note or "", sup or "", "" if sup == CUSTOMER or q is None else source(e, note)]])
                 if q is not None:
                     cmd("home.numberFormat", range=f"C{r}", code=fmt(q))
-                if (note or "").startswith("⚠"):
+                if (note or "").startswith("⚠") or LOW in (note or ""):
                     warn.append(f"J{r}")
                 if q is not None and e is None and ASK in (note or ""):
                     cmd("home.fillColor", range=f"E{r}", color=YELLOW)
@@ -274,31 +318,32 @@ def ops(d, blank=False, numbers=False, pay=True):
             b = r - 1
             put(f"A{r}", [["", f"รวม {code} {sname}", None, None, None, f"=SUM(F{a}:F{b})", None, f"=SUM(H{a}:H{b})",
                            f"=SUM(F{r},H{r})", None, None]])
-            band(f"A{r}:K{r}", MINT, INK)
+            band(f"A{r}:L{r}", MINT, INK)
             sec_totals.append(r)
             index.append((no, name, code, sname, r, items))
             r += 2
         last_item = r - 1
         s_sum = lambda col: "=SUM(" + ",".join(f"{col}{t}" for t in sec_totals) + ")"
         put(f"A{r}", [["", f'รวม{sheet["name"]}ทั้งหมด', None, None, None, s_sum("F"), None, s_sum("H"), f"=SUM(F{r},H{r})", None, None]])
-        band(f"A{r}:K{r}", GREEN)
-        cmd("home.fontSize", range=f"A{r}:K{r}", size=12)
+        band(f"A{r}:L{r}", GREEN)
+        cmd("home.fontSize", range=f"A{r}:L{r}", size=12)
         put(f"A{r+1}", [["", "มูลค่างานที่ลูกค้าจัดหาเอง (ไม่รวมในยอดข้างบน)", None, None, None,
                          f'=SUMPRODUCT(($K{first_item}:$K{last_item}="{CUSTOMER}")*$C{first_item}:$C{last_item}*$E{first_item}:$E{last_item})',
                          None, None, None, None, None]])
-        cmd("home.italic", range=f"A{r+1}:K{r+1}", on=True)
-        cmd("home.fontColor", range=f"A{r+1}:K{r+1}", color=MUTED)
+        cmd("home.italic", range=f"A{r+1}:L{r+1}", on=True)
+        cmd("home.fontColor", range=f"A{r+1}:L{r+1}", color=MUTED)
         totals[name] = (r, r + 1)
         cmd("home.numberFormat", range=f"E6:I{r+1}", code=MONEY)
-        cmd("home.borders", range=f"A5:K{r}", preset="insideHorizontal", style="thin", color=GREY)
+        cmd("home.borders", range=f"A5:L{r}", preset="insideHorizontal", style="thin", color=GREY)
         for t in sec_totals:   # after the hairlines, so the darker rule over each section total is the one that stays
-            cmd("home.borders", range=f"A{t}:K{t}", preset="top", style="thin", color=INK)
+            cmd("home.borders", range=f"A{t}:L{t}", preset="top", style="thin", color=INK)
         cmd("home.fontColor", range=f"J6:J{r}", color=MUTED)   # where a number came from: there to check, quieter than the money
         for c in warn:
             cmd("home.fontColor", range=c, color=AMBER)
-        cmd("home.fontName", range=f"A1:K{r+1}", name=FONT)
+        cmd("home.alignCenter", range=f"L6:L{r}")
+        cmd("home.fontName", range=f"A1:L{r+1}", name=FONT)
         cmd("home.rowHeight", rows=f"6:{r+1}", height=22)
-        for cols, w in [("A:A", 6), ("B:B", 62), ("C:C", 10), ("D:D", 8), ("E:I", 14), ("J:J", 72), ("K:K", 10)]:
+        for cols, w in [("A:A", 6), ("B:B", 62), ("C:C", 10), ("D:D", 8), ("E:I", 14), ("J:J", 72), ("K:K", 10), ("L:L", 11)]:
             cmd("home.columnWidth", cols=cols, chars=w)
         cmd("view.freezePanes", cell="C6")
         cmd("view.gridlines", on=False)
@@ -353,9 +398,37 @@ def ops(d, blank=False, numbers=False, pay=True):
     if nb:
         notes.append(f"ราคาวัสดุ {nb} แถว (รวม {sb:,.2f} บาทก่อนค่าดำเนินการ) เป็น{BACKUP}ของ Skill: ราคาอ้างอิงจากแม่แบบของผู้รับเหมารายหนึ่ง "
                      f"ไม่ใช่ราคาร้านและไม่ใช่ใบเสนอราคา ดูหมายเหตุของแถวที่มีคำว่า {BACKUP} แล้วสืบราคาจริงมาพิมพ์ทับก่อนใช้ (นับเมื่อสร้างไฟล์)")
+    src = {} if blank else by_source(d)
+    est = [src[w] for w in ESTIMATE if w in src]
+    if est:
+        notes.append(f"ราคาวัสดุ {sum(n for n, _ in est)} แถว (รวม {sum(b for _, b in est):,.2f} บาทก่อนค่าดำเนินการ) คิดจากสินค้าอื่นหรือขนาดอื่นที่ร้านขาย "
+                     f"({' '.join(w for w in ESTIMATE if w in src)} ในคอลัมน์ที่มาราคา): ไม่ใช่ราคาของสินค้าตามแบบ ไม่ใช่ใบเสนอราคา และไม่ได้แนะนำให้เปลี่ยนสเปก "
+                     "ขอราคาจริงมาพิมพ์ทับก่อนใช้ (นับเมื่อสร้างไฟล์)")
+    if ROUGH in src:
+        notes.append(f"ราคาวัสดุ {src[ROUGH][0]} แถว (รวม {src[ROUGH][1]:,.2f} บาทก่อนค่าดำเนินการ) เป็นราคาประมาณ ({ROUGH} ในคอลัมน์ที่มาราคา): "
+                     "ไม่มีแหล่งใดให้ราคาของรายการนั้น จึงใช้ตัวเลขที่ใกล้ที่สุดเท่าที่มี ตามที่หมายเหตุของแถวบอก ราคาจริงอาจต่างจากนี้มาก "
+                     "สืบราคาจริงมาพิมพ์ทับก่อนใช้ (นับเมื่อสร้างไฟล์)")
+    ne, se = (0, 0) if blank else est_labour(d)
+    if ne:
+        notes.append(f"ค่าแรง {ne} แถว (รวม {se:,.2f} บาทก่อนค่าดำเนินการ) มีคำว่า {LAB_EST} ในหมายเหตุ: บัญชีค่าแรงที่มากับ Skill ไม่มีงานนั้น "
+                     "จึงใช้อัตราของงานที่ใกล้ที่สุดในบัญชี หรือร้อยละ 30 ของค่าวัสดุ ตามที่หมายเหตุของแถวบอก ค่าแรงจริงอาจต่างจากนี้มาก "
+                     "ถามค่าแรงจากผู้รับเหมามาพิมพ์ทับก่อนใช้ (นับเมื่อสร้างไฟล์)")
+    nl, sl = (0, 0) if blank else low_conf(d)
+    if nl:
+        notes.append(f"ราคาวัสดุ {nl} แถว (รวม {sl:,.2f} บาทก่อนค่าดำเนินการ) มีคำว่า {LOW} ในหมายเหตุ: คิดข้ามชนิดหรือไกลจากขนาดที่มีราคา "
+                     "ราคาจริงอาจต่างจากนี้มาก ขอราคาผู้ขายก่อนใช้ (นับเมื่อสร้างไฟล์)")
     put("A28", [["หมายเหตุ"]] + [[f"{i}. {t}"] for i, t in enumerate(notes, 1)])
     cmd("home.bold", range="A28", on=True)
     cmd("home.fontColor", range=f"A29:A{28 + len(notes)}", color=MUTED)
+    t0 = 30 + len(notes)
+    if set(src) - {NO_SOURCE}:   # a BOQ whose notes name no source gets no table
+        what = {**{w: m for _, w, m in SOURCES}, NO_SOURCE: "หมายเหตุของแถวไม่ได้บอกที่มาของราคา"}
+        put(f"B{t0}", [["ที่มาราคาวัสดุ (นับเมื่อสร้างไฟล์)", "จำนวนแถว", "ค่าวัสดุ (บาท)", "ความหมาย"]]
+            + [[w, src[w][0], src[w][1], what[w]] for w in ORDER if w in src])
+        band(f"B{t0}:E{t0}", SAND, INK)
+        cmd("home.numberFormat", range=f"C{t0 + 1}:C{t0 + len(src)}", code="#,##0")
+        cmd("home.numberFormat", range=f"D{t0 + 1}:D{t0 + len(src)}", code=MONEY)
+        cmd("home.fontName", range=f"A{t0}:I{t0 + len(src)}", name=FONT)
     put("H11", [["หมวดงาน", "บาท"]] + [[n, f"=E{12+i}"] for i, n in enumerate(names)])
     cmd("home.numberFormat", range="C12:E22", code=MONEY)
     cmd("home.numberFormat", range="F12:F16", code="0.0%")
@@ -618,12 +691,42 @@ def selftest():
     assert from_backup(backed) == (1, 200) and from_backup(d) == (0, 0) and yellow(ops(backed)) == 3
     assert any(c == "range.setValues" and any(BACKUP in str(v[0]) and "1 แถว" in str(v[0]) for v in q["values"]) for c, q in ops(backed))
     assert from_backup(one(row("ลูกค้าจัดหา", 2, "ชุด", 100, None, BACKUP, CUSTOMER))) == (0, 0)
+    assert [source(e, n) for e, n in ((None, BACKUP), (5, "วัดจากแบบ"), (5, "ไทวัสดุ #60 12/ตัว"), (5, "ราคาเทียบเท่า: ไทวัสดุ #60 12/ตัว"),
+                                      (5, "ราคาขนาดใกล้เคียง: ราคาเทียบเท่า ไทวัสดุ #60"), (5, "ราคาประกอบ: ไทวัสดุ #1 + " + BACKUP),
+                                      (5, "ราคาประกอบ: ก ไทวัสดุ #1 12 + ข ไทวัสดุ #2 3"),
+                                      (5, "ไทวัสดุ #60 · ราคาของผู้ใช้ (ไฟล์เก่า)"),
+                                      (5, "ราคาประมาณ: " + BACKUP + " ก 100/ตร.ม. · " + LOW))] == ["", NO_SOURCE, "ร้าน", "เทียบเท่า", "ใกล้เคียง", "สำรอง", "ประกอบ", "ผู้ใช้", ROUGH]
+    assert by_source(d) == {NO_SOURCE: (4, 36000.0)} and by_source(backed) == {"สำรอง": (1, 200.0), NO_SOURCE: (3, 27000.0)}, by_source(backed)
+    table = lambda o: [q["values"] for c, q in o if c == "range.setValues" and str(q["values"][0][0]).startswith("ที่มาราคาวัสดุ")]
+    assert not table(ops(d)) and [v[:3] for v in table(ops(backed))[0][1:]] == [["สำรอง", 1, 200.0], [NO_SOURCE, 3, 27000.0]]
+    at = lambda o, head: next(q for c, q in o if c == "range.setValues" and str(q["values"][0][0]).startswith(head))
+    for case in (backed, one(row("ชุดประกอบ", 2, "ชุด", 100, None, "ราคาประกอบ: ก ไทวัสดุ #1 60 + ข ไทวัสดุ #2 40 · " + LOW + ": ทดสอบ"))):
+        o = ops(case)   # the table sits one empty row under the last note, and its baht add up to the material total
+        assert at(o, "ที่มาราคาวัสดุ")["range"] == f'B{29 + len(at(o, "หมายเหตุ")["values"])}', at(o, "ที่มาราคาวัสดุ")["range"]
+        assert r2(sum(b for _, b in by_source(case).values())) == r2(sum(sh["material"] for sh in expected(case)["sheets"]))
+    mixed = [v[0] for v in at(o, "หมายเหตุ")["values"]]
+    assert by_source(case)["ประกอบ"] == (1, 200.0) and low_conf(case) == (1, 200) and low_conf(d) == (0, 0)
+    assert any("1 แถว" in t and "ไม่ใช่ราคาของสินค้าตามแบบ" in t for t in mixed) and any(LOW in t for t in mixed)
+    assert not any("ไม่ใช่ราคาของสินค้าตามแบบ" in v[0] for v in at(ops(backed), "หมายเหตุ")["values"])
+    rough = one(row("ปูนทรายปรับระดับ", 2, "ตร.ม.", 100, None, "ราคาประมาณ: " + BACKUP + " งานปรับพื้น 100/ตร.ม. · " + LOW + ": อาจรวมค่าแรง"))
+    assert by_source(rough)[ROUGH] == (1, 200.0) and any("เป็นราคาประมาณ" in v[0] and "1 แถว" in v[0] for v in at(ops(rough), "หมายเหตุ")["values"])
+    assert from_backup(rough) == (0, 0), "an estimate worked out from a form line is not counted as a backup price"
+    lab_est = one(row("ถังบำบัด", 2, "ชุด", 100, 30, LAB_EST + ": 30% ของค่าวัสดุ"))
+    assert est_labour(lab_est) == (1, 60.0) and est_labour(rough) == (0, 0)
+    for lab in (0, None):   # the words alone count nothing: a labour of 0 or an empty one is not an estimate
+        assert est_labour(one(row("ถัง", 2, "ชุด", 100, lab, LAB_EST + ": 30% ของค่าวัสดุ"))) == (0, 0)
+    assert est_labour(one(row("ถัง", 2, "ชุด", 100, 30, LAB_EST, CUSTOMER))) == (1, 60.0)   # the owner's material, the builder's labour
+    assert any(LAB_EST in v[0] and "1 แถว" in v[0] for v in at(ops(lab_est), "หมายเหตุ")["values"])
     assert from_backup(one(row("ยังว่าง", 2, "ชุด", None, None, BACKUP))) == (0, 0)
     both = one(row("ว่างและให้สืบ", 2, "ชุด", None, None, "⚠ " + ASK + " เคยดู" + BACKUP))
     assert from_backup(both) == (0, 0) and yellow(ops(both)) == 4   # an empty price is never a backup price
     assert check(one(row("ระดับ -0.50 ถึง +0.60", 1, "ชุด", 1, None, "- ไม่มี", ""))) == 13   # only a leading formula sign is refused
     with tempfile.TemporaryDirectory() as tmp:
         x, j = os.path.join(tmp, "t.xlsx"), os.path.join(tmp, "t.jsonl")
+        write_xlsx(ops(backed), x)   # the source table in a real file: under the notes, on the summary tab
+        t = load_workbook(x)["สรุปราคา"]
+        hit = [c.row for c in t["B"] if str(c.value or "").startswith("ที่มาราคาวัสดุ")]
+        assert len(hit) == 1 and t[f"B{hit[0] + 1}"].value == "สำรอง" and t[f"D{hit[0] + 1}"].value == 200 and t[f"A{hit[0] - 1}"].value is None
         write_xlsx(ops(d), x)
         write_jsonl(ops(d), j)
         wb = load_workbook(x)
@@ -634,6 +737,7 @@ def selftest():
         assert ws["A6"].value == "1.10" and ws["C7"].value == 4.5 and ws["F7"].value.startswith("=IF($K7="), (ws["A6"].value, ws["F7"].value)
         assert ws["F11"].value == "=SUM(F7:F10)" and ws["K9"].value == CUSTOMER and ws["A5"].fill.fgColor.rgb == "FF1D1D1F" and ws["A6"].fill.fgColor.rgb == "FFFFD60A"
         assert ws["E10"].fill.fgColor.rgb == "FFFFD60A" and ws["E7"].fill.fgColor.rgb != "FFFFD60A" and ws["E10"].value is None   # ASK: highlighted, still empty
+        assert ws["L5"].value.startswith("ที่มาราคา") and ws["L7"].value == NO_SOURCE and ws["L8"].value is None and ws["L9"].value is None and ws["L10"].value is None   # L9: the customer's own
         s = wb["สรุปราคา"]
         assert any("ระบายสีเหลือง 4 ช่อง" in (c.value or "") for c in s["A"][28:34])
         assert s["C12"].value == "='งานโครงสร้าง'!F13" and s["E22"].value == "=E20+E21" and s["C23"].value == "=BAHTTEXT(E22)"
@@ -671,7 +775,7 @@ def selftest():
         write_xlsx(ops(d2, blank=True), x)
         wb = load_workbook(x)
         ws = wb["งานโครงสร้าง"]
-        assert ws["C7"].value is None and ws["E7"].value is None and ws["B7"].value == "  คอนกรีต St.240 ksc"
+        assert ws["C7"].value is None and ws["E7"].value is None and ws["B7"].value == "  คอนกรีต St.240 ksc" and ws["L7"].value is None
         assert "ข้อมูลโครงการ" not in wb.sheetnames, wb.sheetnames   # a blank template carries no house data
         # the BOQ alone (--no-instalments): the same totals, no instalment tabs, a card without the strip
         write_xlsx(ops(d, pay=False), x)
@@ -798,7 +902,12 @@ def main(argv):
     except OSError as err:
         sys.exit(f"build_boq: เขียนไฟล์ไม่ได้ (โฟลเดอร์ไม่มี หรือไฟล์เปิดค้างอยู่ในโปรแกรมอื่น): {err}")
     if not blank:
-        print(f"rows {n} · unpriced {len(unpriced(d))} · ask a shop {len(to_ask(d))} · backup prices {from_backup(d)[0]} ({from_backup(d)[1]:,.2f} บาท)")
+        print(f"rows {n} · unpriced {len(unpriced(d))} · ask a shop {len(to_ask(d))} · backup prices {from_backup(d)[0]} ({from_backup(d)[1]:,.2f} บาท)"
+              f" · labour estimates {est_labour(d)[0]} ({est_labour(d)[1]:,.2f} บาท)")
+        src = by_source(d)
+        if src:
+            print("  ที่มาราคาวัสดุ: " + " · ".join(f"{w} {src[w][0]} แถว {src[w][1]:,.2f}" for w in ORDER if w in src)
+                  + (f" · ในนั้น{LOW[1:]} {low_conf(d)[0]} แถว {low_conf(d)[1]:,.2f}" if low_conf(d)[0] else ""))
         for sh in e["sheets"]:
             print(f'  {sh["name"]}: วัสดุ {sh["material"]:,.2f} · ค่าแรง {sh["labour"]:,.2f} · ลูกค้าจัดหา {sh["customer"]:,.2f}')
         print(f'  รวมงานก่อสร้าง {e["subtotal"]:,.2f} · รวมทั้งสิ้น {e["total"]:,.2f} บาท · {e["per_m2"]:,} บาท/ตร.ม.')

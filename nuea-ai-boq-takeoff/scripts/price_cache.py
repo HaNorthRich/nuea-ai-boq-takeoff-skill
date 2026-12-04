@@ -5,13 +5,16 @@
     python3 price_cache.py --selftest
 
 The saved file is <home>/.nuea-ai/prices/thaiwatsadu.csv, outside the skill folder: an update replaces that folder.
-It keeps what the store showed, never what a house needed: `price used` and `discount %` are blanked on save, and so is
-`conversion` on a line that has a product. Standard library only (macOS, Windows, Linux).
+It keeps what the store showed, never what a house needed: `price used` and `discount %` are blanked on save, and
+`conversion` on a line that has a product keeps only the price-ladder rung it names (ราคาเทียบเท่า,
+ราคาขนาดใกล้เคียง, ราคาประกอบ): the product stood in for the one the label names. A set's line (codes joined with " + ")
+holds sums, and its `now` is the sum of the figure the BOQ used for each part. Standard library only (macOS, Windows, Linux).
 
 A prices file has a header line, then per row: label, term, code, name, regular, now, unit, bulk, price used,
 conversion, discount %, seen (yyyy-mm-dd, the day that price was on the store page). A file whose header has no
 `seen` column (written before this script) takes the day from its name (prices_20261203.csv).
-A line with no code says the store had no such product for that search term; a row nobody searched gets no line.
+A line with no code says the store had no such product for that search term (its `conversion` is the reason: one
+starting ไม่มีเทียบเท่า says nothing else there could price the row either); a row nobody searched gets no line.
 A line is usable while it is under 30 days old. Reusing a line never makes it younger: only a newer `seen` replaces it.
 Every line is checked again when the saved file is read: a damaged or edited line is dropped, never passed on,
 and a saved file that cannot be read at all is set aside as thaiwatsadu.unreadable-<yyyymmdd>.csv.
@@ -27,6 +30,7 @@ from pathlib import Path
 
 DAYS = 30
 MAX_LINES, MAX_CELL = 5000, 200
+RUNGS = ("ราคาเทียบเท่า", "ราคาขนาดใกล้เคียง", "ราคาประกอบ")
 COLS = ["label", "term", "code", "name", "regular", "now", "unit", "bulk", "price used", "conversion", "discount %", "seen"]
 
 
@@ -143,8 +147,8 @@ def save(prices_csv, cache, today):
         except ValueError as e:
             raise ValueError(f"{src.name} line {n}: {e}") from None
         r[8] = r[10] = ""   # price used and discount belong to the house they were worked out for
-        if r[2]:
-            r[9] = ""       # so does the pack arithmetic; a line with no product keeps its reason
+        if r[2]:        # so does the pack arithmetic; the rung stays, or the stand-in would later pass as the named product
+            r[9] = next((w for w in reversed(RUNGS) if w in r[9]), "")   # anywhere in the cell, the least sure first; a line with no product keeps its reason
         incoming[r[0]] = r
     kept = {r[0]: r for r in _saved(cache, today)[0]}
     for label, r in incoming.items():
@@ -180,10 +184,14 @@ def selftest():
         run1 = Path(tmp, "prices_20261203.csv")
         _write(run1, [["DB12", "เหล็กข้ออ้อย", "60192337", "เหล็กข้ออ้อย DB12", "335", "172.75", "EACH", "", "172.75", "", "48"],
                       ["ชักโครก C13440", "C13440", "", "", "", "", "", "", "", "ร้านไม่มีรุ่นนี้", "0"],
-                      ["สี", "สี", "60222796", "=HYPERLINK(1)", "2,160", "2160", "EACH", "2@2060", "2060", "ซื้อ 2 ถัง", "0"]], old_head)
-        assert save(run1, cache, day) == (3, 3, 3)                    # no seen column: the day comes from the file name
-        assert "3 lines usable" in fresh(cache, out, day + dt.timedelta(days=29))
+                      ["สี", "สี", "60222796", "=HYPERLINK(1)", "2,160", "2160", "EACH", "2@2060", "2060", "ซื้อ 2 ถัง", "0"],
+                      ["ตู้ไฟ", "ตู้", "601 + 602", "ตู้ + เมน", "", "3,688", "EACH", "", "3688", RUNGS[2] + ": ตู้ 3,130 + เมน 558", "0"],
+                      ["เหล็กกล่อง", "แป๊บแบน", "603", "แป๊บแบน", "", "602", "EACH", "", "", "⚠ ความมั่นใจต่ำ " + RUNGS[1] + ": ตามน้ำหนัก", "0"]], old_head)
+        assert save(run1, cache, day) == (5, 5, 5)                    # no seen column: the day comes from the file name
+        assert "5 lines usable" in fresh(cache, out, day + dt.timedelta(days=29))
         got = {r[0]: r for _, r in _read(out)[1:]}
+        assert got["ตู้ไฟ"][9] == RUNGS[2] and got["ตู้ไฟ"][2] == "601 + 602"   # a ladder price keeps its rung, not the arithmetic
+        assert got["เหล็กกล่อง"][9] == RUNGS[1]                              # also behind a leading warning
         assert got["DB12"][11] == "2026-12-03" and got["DB12"][8] == ""      # price used is not kept
         assert got["สี"][3] == "'=HYPERLINK(1)" and got["สี"][9] == ""       # a formula is defused; a house's quantity is not kept
         assert got["ชักโครก C13440"][2] == "" and got["ชักโครก C13440"][9] == "ร้านไม่มีรุ่นนี้"   # not found keeps its reason
@@ -192,7 +200,7 @@ def selftest():
         run2 = Path(tmp, "prices_20261205.csv")
         _write(run2, [["DB12", "เหล็กข้ออ้อย", "60192337", "เหล็กข้ออ้อย DB12", "335", "172.75", "EACH", "", "172.75", "", "48", "2026-12-03"],
                       ["สี", "สี", "60222796", "สี 9 ลิตร", "2160", "2100", "EACH", "", "2100", "", "3", "2026-12-05"]])
-        assert save(run2, cache, day + dt.timedelta(days=2)) == (2, 1, 3)
+        assert save(run2, cache, day + dt.timedelta(days=2)) == (2, 1, 5)
         fresh(cache, out, day + dt.timedelta(days=30))
         assert [(r[0], r[5]) for _, r in _read(out)[1:]] == [("สี", "2100")]   # DB12 ran out on its own day
         old = Path(tmp, "prices_20261201.csv")
@@ -232,11 +240,11 @@ def selftest():
             pass
         else:
             raise AssertionError("headerless file")
-        assert len(_read(cache)) == 4                                 # a refused file changes nothing (header + 3)
+        assert len(_read(cache)) == 6                                 # a refused file changes nothing (header + 5)
         with open(cache, "a", encoding="utf-8", newline="") as fh:    # someone edits the saved file by hand
             csv.writer(fh).writerows([["bad", "t", "1", "n", "1", "1", "", "", "", "", "", "03/12/2026"],
                                       ["ctl", "t", "1", "a\x1b[31m‮b" + "ก" * 300, "1", "1", "", "", "", "", "", "2026-12-04"]])
-        assert "4 lines usable · " in fresh(cache, out, day + dt.timedelta(days=2))   # the damaged line is dropped, the run goes on
+        assert "6 lines usable · " in fresh(cache, out, day + dt.timedelta(days=2))   # the damaged line is dropped, the run goes on
         got = {r[0]: r for _, r in _read(out)[1:]}
         assert "bad" not in got and got["ctl"][3].startswith("a [31mb") and len(got["ctl"][3]) == MAX_CELL
         cache.write_bytes(b"\xa1\xa2,\xff\n")                      # saved by a spreadsheet in another encoding
@@ -244,6 +252,13 @@ def selftest():
         assert cache.with_name("thaiwatsadu.unreadable-20261203.csv").exists()
         _write(run2, [["สี", "สี", "60222796", "สี 9 ลิตร", "2160", "2100", "EACH", "", "", "", "", "2026-12-03"]])
         assert save(run2, cache, day) == (1, 1, 1)                    # and the next save starts a new file
+        _write(run2, [["เหล็กรับครอบ", "ครอบแห้ง", "604", "ชุดครอบแห้ง 3 เมตร", "", "597", "EACH", "", "597", RUNGS[2] + ": ชุด 3 ม.", "", "2026-12-03"],
+                      ["สกรูยึดครอบ", "ครอบแห้ง", "604", "ชุดครอบแห้ง 3 เมตร", "", "0", "EACH", "", "0", RUNGS[2] + ": รวมอยู่ในแถว เหล็กรับครอบ", "", "2026-12-03"]])
+        save(run2, cache, day)
+        fresh(cache, out, day)
+        got = {r[0]: r for _, r in _read(out)[1:]}                   # a row another row's kit covers keeps its line: code, now 0, the rung
+        assert got["สกรูยึดครอบ"][2] == "604" and got["สกรูยึดครอบ"][5] == "0" and got["สกรูยึดครอบ"][9] == RUNGS[2]
+        assert got["เหล็กรับครอบ"][2] == "604" and got["เหล็กรับครอบ"][5] == "597"
     print("selftest ok")
 
 

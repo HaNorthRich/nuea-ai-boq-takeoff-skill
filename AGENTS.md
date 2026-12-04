@@ -32,7 +32,8 @@ After an install or update, tell the user to quit the agent (Claude Code or Code
 |---|---|
 | building a workbook (`scripts/build_boq.py`) | Python 3.9+ with `openpyxl>=3.1,<4`, or `gridcraft-cli` through `--jsonl` |
 | measuring a `.blend` (`scripts/blend_takeoff.py`) | Blender 4.2+, used headless and read-only |
-| a price for a row ไทวัสดุ lacks (step 4) | `nuea-ai-boq-takeoff/prices/backup_prices.csv`, read with its `SOURCE.md`: reference prices from one contractor's template, not store prices |
+| a price for a row ไทวัสดุ does not sell as named (step 4) | `nuea-ai-boq-takeoff/prices/LADDER.md`: an equivalent, the nearest size, a set built up from parts, then `backup_prices.csv` (read with its `SOURCE.md`: reference prices from one contractor's template, not store prices), then a labelled estimate from the nearest figure those sources hold |
+| labour prices (step 4) | `nuea-ai-boq-takeoff/prices/labour_rates.csv` with the labour half of `SOURCE.md`: selected lines of the government labour list (กรมบัญชีกลาง ว 480, 26 มิ.ย. 2569), reference rates for public works, not a contractor's price |
 | opening the result | GridCraft, Excel, LibreOffice or Google Sheets; Apple Numbers with the `--numbers` file |
 | ไทวัสดุ prices (step 4) | the Claude in Chrome extension connected to the user's Chrome, only for prices not seen in the last 30 days: the ones seen are kept in `<home>/.nuea-ai/prices/thaiwatsadu.csv` (`scripts/price_cache.py`) |
 
