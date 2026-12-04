@@ -28,6 +28,8 @@ sys.path.pop(0)   # later imports (copy, openpyxl) must not look in this folder 
 # the nuea.ai clip palette (site board): charcoal bands, safety yellow for the instalment and section codes
 NAVY, GREEN, SAND, MINT, INK, GREY, AMBER, MUTED = "#1D1D1F", "#1D1D1F", "#ECECEE", "#F5F5F7", "#1D1D1F", "#D2D2D7", "#C4612A", "#86868B"
 YELLOW, OK, INPUT = "#FFD60A", "#1F7A4D", "#FFF4C2"   # accent · a passed check · a cell the user may change
+BACKUP = "ราคาสำรอง"   # in a priced row's note: the price is from prices/backup_prices.csv, not from a store
+ASK = "สืบราคาจากร้านค้าเอง"   # in a row's note: no store searched sells it → the empty price cell is highlighted
 MONEY = "#,##0.00"
 # Thai text needs a Thai font or it sits off the digit baseline in GridCraft
 FONT = {"darwin": "Sukhumvit Set", "win32": "Leelawadee UI"}.get(sys.platform, "Noto Sans Thai")
@@ -143,6 +145,17 @@ def check(d):
     return n
 
 
+def from_backup(d):
+    """(count, baht) of the material prices taken from the backup price form."""
+    m = [r2(q * e) for _, _, (lab, q, u, e, g, note, sup) in rows_of(d) if q is not None and e is not None and sup != CUSTOMER and BACKUP in (note or "")]
+    return len(m), sum(m)
+
+
+def to_ask(d):
+    """(label, labour price) of every row whose material price the user must ask a shop for."""
+    return [(lab, g) for _, _, (lab, q, u, e, g, note, sup) in rows_of(d) if q is not None and e is None and ASK in (note or "")]
+
+
 def unpriced(d):
     return [lab for _, _, (lab, q, u, e, g, note, sup) in rows_of(d) if q is not None and e is None and g is None]
 
@@ -255,6 +268,8 @@ def ops(d, blank=False, numbers=False, pay=True):
                     cmd("home.numberFormat", range=f"C{r}", code=fmt(q))
                 if (note or "").startswith("⚠"):
                     warn.append(f"J{r}")
+                if q is not None and e is None and ASK in (note or ""):
+                    cmd("home.fillColor", range=f"E{r}", color=YELLOW)
                 r += 1
             b = r - 1
             put(f"A{r}", [["", f"รวม {code} {sname}", None, None, None, f"=SUM(F{a}:F{b})", None, f"=SUM(H{a}:H{b})",
@@ -295,6 +310,8 @@ def ops(d, blank=False, numbers=False, pay=True):
 
     # ---- สรุปราคา
     np_rows = [] if blank else unpriced(d)
+    ask = [] if blank else to_ask(d)
+    no_material = len(np_rows) + sum(1 for _, g in ask if g is not None)   # an ASK row with labour is not in unpriced()
     cmd("sheet.activate", sheet="สรุปราคา")
     header_block("สรุปราคาค่าก่อสร้าง", "F")
     put("B4", [["เลขที่เอกสาร", p.get("doc_no", "")], ["โครงการ", p.get("name", "")], ["เจ้าของ", p.get("owner", "")],
@@ -319,8 +336,8 @@ def ops(d, blank=False, numbers=False, pay=True):
     cmd("home.mergeAcross", range="C23:F23")
     cmd("home.italic", range="C23", on=True)
     put("B24", [["พื้นที่ใช้สอย", None if blank else d["floor_area"], "ตร.ม."], ["ราคาต่อตารางเมตร", '=IF(C24=0,"",ROUND(E22/C24,0))', "บาท/ตร.ม."]])
-    if np_rows:
-        put("E25", [[f"⚠ ยังไม่รวม {len(np_rows)} รายการที่ไม่มีราคา"]])
+    if no_material:
+        put("E25", [[f"⚠ ยังไม่รวม {no_material} รายการที่ไม่มีราคา"]])
         cmd("home.fontColor", range="E25", color=AMBER)
     cmd("home.bold", range="B25:C25", on=True)
     put("B26", [["มูลค่าที่ลูกค้าจัดหาเอง (ไม่รวมในยอด)", "=SUM(" + ",".join(f"{ref(n)}!F{totals[n][1]}" for n in names) + ")", "บาท"]])
@@ -329,6 +346,13 @@ def ops(d, blank=False, numbers=False, pay=True):
              "ไม่ใช่ใบเสนอราคาและไม่ใช่เอกสารประกอบสัญญาจนกว่าผู้รับผิดชอบจะตรวจและลงนาม"] + notes
     if np_rows:
         notes.append(f"ยังไม่มีราคา {len(np_rows)} รายการ ยอดรวมและราคาต่อ ตร.ม. จึงยังต่ำกว่าจริง · แถว ⚠ คือค่าประมาณหรือแบบยังไม่ระบุ")
+    if ask:
+        notes.append(f"ช่องราคาวัสดุที่ระบายสีเหลือง {len(ask)} ช่อง: ร้านที่ค้นไม่มีสินค้านี้ หรือไม่ใช่สินค้าหน้าร้าน ให้{ASK} แล้วพิมพ์ราคาลงในช่องนั้น "
+                     "ยอดรวมยังไม่รวมค่าวัสดุของช่องเหล่านี้ (นับเมื่อสร้างไฟล์ พิมพ์ราคาแล้วยอดรวมรวมให้เอง สีและข้อความนี้ไม่เปลี่ยน)")
+    nb, sb = (0, 0) if blank else from_backup(d)
+    if nb:
+        notes.append(f"ราคาวัสดุ {nb} แถว (รวม {sb:,.2f} บาทก่อนค่าดำเนินการ) เป็น{BACKUP}ของ Skill: ราคาอ้างอิงจากแม่แบบของผู้รับเหมารายหนึ่ง "
+                     f"ไม่ใช่ราคาร้านและไม่ใช่ใบเสนอราคา ดูหมายเหตุของแถวที่มีคำว่า {BACKUP} แล้วสืบราคาจริงมาพิมพ์ทับก่อนใช้ (นับเมื่อสร้างไฟล์)")
     put("A28", [["หมายเหตุ"]] + [[f"{i}. {t}"] for i, t in enumerate(notes, 1)])
     cmd("home.bold", range="A28", on=True)
     cmd("home.fontColor", range=f"A29:A{28 + len(notes)}", color=MUTED)
@@ -556,9 +580,9 @@ def selftest():
              row("คอนกรีต St.240 ksc", 4.5, "ลบ.ม.", 2000, None, "0.30 × 14 = 4.2 → 4.5"),
              row("ค่าแรง", 86.99, "ตร.ม.", None, 500, ""),
              row("สีเจ้าของจัดหา", 2, "ถัง", 2000, 100, "⚠ ประมาณ", CUSTOMER),
-             row("ยังไม่มีราคา", 3, "ชุด", None, None, "")]}]}
+             row("ยังไม่มีราคา", 3, "ชุด", None, None, "⚠ ไทวัสดุไม่มี " + ASK)]}]}
              for i, n in enumerate(["งานโครงสร้าง", "งานสถาปัตยกรรม", "งานสุขาภิบาล", "งานระบบไฟฟ้า"], 1)]}
-    assert check(d) == 16 and len(unpriced(d)) == 4
+    assert check(d) == 16 and len(unpriced(d)) == 4 and len(to_ask(d)) == 4
     e = expected(d)
     # per sheet: material 4.5×2000 = 9,000 · labour 86.99×500 + 2×100 = 43,695 · customer paint 2×2000 kept apart
     assert e["sheets"][0] == {"name": "งานโครงสร้าง", "material": 9000.0, "labour": 43695.0, "customer": 4000.0}, e["sheets"][0]
@@ -586,6 +610,17 @@ def selftest():
             continue
         raise AssertionError(f"check() should refuse this file: {str(bad)[:200]}")
     assert check({**d, "project": None, "rates": None, "notes": None, "sheets": d["sheets"]}) == 16
+    asked = ops(one(row("มีค่าแรงแล้ว", 1, "ชุด", None, 50, "⚠ " + ASK)))   # 3 rows with no price at all + this one with labour only
+    assert any(c == "range.setValues" and q["range"] == "E25" and "ยังไม่รวม 4 " in q["values"][0][0] for c, q in asked)
+    yellow = lambda o: sum(1 for c, q in o if c == "home.fillColor" and q["color"] == YELLOW and q["range"].startswith("E"))
+    assert yellow(asked) == 4 and yellow(ops(one(row("มีราคาแล้ว", 1, "ชุด", 9, None, "เคย" + ASK)))) == 3   # a priced row is never highlighted
+    backed = one(row("ราคาจากฟอร์ม", 2, "ชุด", 100, None, "⚠ ไทวัสดุไม่มี · " + BACKUP + ": ทดสอบ 100/ชุด"))
+    assert from_backup(backed) == (1, 200) and from_backup(d) == (0, 0) and yellow(ops(backed)) == 3
+    assert any(c == "range.setValues" and any(BACKUP in str(v[0]) and "1 แถว" in str(v[0]) for v in q["values"]) for c, q in ops(backed))
+    assert from_backup(one(row("ลูกค้าจัดหา", 2, "ชุด", 100, None, BACKUP, CUSTOMER))) == (0, 0)
+    assert from_backup(one(row("ยังว่าง", 2, "ชุด", None, None, BACKUP))) == (0, 0)
+    both = one(row("ว่างและให้สืบ", 2, "ชุด", None, None, "⚠ " + ASK + " เคยดู" + BACKUP))
+    assert from_backup(both) == (0, 0) and yellow(ops(both)) == 4   # an empty price is never a backup price
     assert check(one(row("ระดับ -0.50 ถึง +0.60", 1, "ชุด", 1, None, "- ไม่มี", ""))) == 13   # only a leading formula sign is refused
     with tempfile.TemporaryDirectory() as tmp:
         x, j = os.path.join(tmp, "t.xlsx"), os.path.join(tmp, "t.jsonl")
@@ -598,7 +633,9 @@ def selftest():
         ws = wb["งานโครงสร้าง"]
         assert ws["A6"].value == "1.10" and ws["C7"].value == 4.5 and ws["F7"].value.startswith("=IF($K7="), (ws["A6"].value, ws["F7"].value)
         assert ws["F11"].value == "=SUM(F7:F10)" and ws["K9"].value == CUSTOMER and ws["A5"].fill.fgColor.rgb == "FF1D1D1F" and ws["A6"].fill.fgColor.rgb == "FFFFD60A"
+        assert ws["E10"].fill.fgColor.rgb == "FFFFD60A" and ws["E7"].fill.fgColor.rgb != "FFFFD60A" and ws["E10"].value is None   # ASK: highlighted, still empty
         s = wb["สรุปราคา"]
+        assert any("ระบายสีเหลือง 4 ช่อง" in (c.value or "") for c in s["A"][28:34])
         assert s["C12"].value == "='งานโครงสร้าง'!F13" and s["E22"].value == "=E20+E21" and s["C23"].value == "=BAHTTEXT(E22)"
         assert len(s._charts) == 1 and s["E25"].value.startswith("⚠ ยังไม่รวม 4")
         pay = wb["แบ่งงวด"]   # mapping rows from 27: one per section here; the architecture one has no keyword → งวด 4 with a warning
@@ -761,7 +798,7 @@ def main(argv):
     except OSError as err:
         sys.exit(f"build_boq: เขียนไฟล์ไม่ได้ (โฟลเดอร์ไม่มี หรือไฟล์เปิดค้างอยู่ในโปรแกรมอื่น): {err}")
     if not blank:
-        print(f"rows {n} · unpriced {len(unpriced(d))}")
+        print(f"rows {n} · unpriced {len(unpriced(d))} · ask a shop {len(to_ask(d))} · backup prices {from_backup(d)[0]} ({from_backup(d)[1]:,.2f} บาท)")
         for sh in e["sheets"]:
             print(f'  {sh["name"]}: วัสดุ {sh["material"]:,.2f} · ค่าแรง {sh["labour"]:,.2f} · ลูกค้าจัดหา {sh["customer"]:,.2f}')
         print(f'  รวมงานก่อสร้าง {e["subtotal"]:,.2f} · รวมทั้งสิ้น {e["total"]:,.2f} บาท · {e["per_m2"]:,} บาท/ตร.ม.')

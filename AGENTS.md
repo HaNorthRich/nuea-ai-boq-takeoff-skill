@@ -32,8 +32,9 @@ After an install or update, tell the user to quit the agent (Claude Code or Code
 |---|---|
 | building a workbook (`scripts/build_boq.py`) | Python 3.9+ with `openpyxl>=3.1,<4`, or `gridcraft-cli` through `--jsonl` |
 | measuring a `.blend` (`scripts/blend_takeoff.py`) | Blender 4.2+, used headless and read-only |
+| a price for a row ไทวัสดุ lacks (step 4) | `nuea-ai-boq-takeoff/prices/backup_prices.csv`, read with its `SOURCE.md`: reference prices from one contractor's template, not store prices |
 | opening the result | GridCraft, Excel, LibreOffice or Google Sheets; Apple Numbers with the `--numbers` file |
-| today's ไทวัสดุ prices (step 4) | the Claude in Chrome extension connected to the user's Chrome |
+| ไทวัสดุ prices (step 4) | the Claude in Chrome extension connected to the user's Chrome, only for prices not seen in the last 30 days: the ones seen are kept in `<home>/.nuea-ai/prices/thaiwatsadu.csv` (`scripts/price_cache.py`) |
 
 Proof that a copy works: `python3 <skill>/scripts/build_boq.py --selftest` prints `selftest ok`. The Blender check is
 INSTALL.md step 5.

@@ -1,0 +1,274 @@
+"""Saved ไทวัสดุ prices: a price seen on the store's page serves every BOQ on this computer for 30 days.
+
+    python3 price_cache.py fresh --out <house>/boq/saved_prices.csv   # the saved lines still usable today + one status line
+    python3 price_cache.py save <house>/boq/prices_<yyyymmdd>.csv     # keep this run's lines, each with the day it was seen
+    python3 price_cache.py --selftest
+
+The saved file is <home>/.nuea-ai/prices/thaiwatsadu.csv, outside the skill folder: an update replaces that folder.
+It keeps what the store showed, never what a house needed: `price used` and `discount %` are blanked on save, and so is
+`conversion` on a line that has a product. Standard library only (macOS, Windows, Linux).
+
+A prices file has a header line, then per row: label, term, code, name, regular, now, unit, bulk, price used,
+conversion, discount %, seen (yyyy-mm-dd, the day that price was on the store page). A file whose header has no
+`seen` column (written before this script) takes the day from its name (prices_20261203.csv).
+A line with no code says the store had no such product for that search term; a row nobody searched gets no line.
+A line is usable while it is under 30 days old. Reusing a line never makes it younger: only a newer `seen` replaces it.
+Every line is checked again when the saved file is read: a damaged or edited line is dropped, never passed on,
+and a saved file that cannot be read at all is set aside as thaiwatsadu.unreadable-<yyyymmdd>.csv.
+"""
+import csv
+import datetime as dt
+import os
+import re
+import sys
+import tempfile
+import unicodedata
+from pathlib import Path
+
+DAYS = 30
+MAX_LINES, MAX_CELL = 5000, 200
+COLS = ["label", "term", "code", "name", "regular", "now", "unit", "bulk", "price used", "conversion", "discount %", "seen"]
+
+
+def default_path():
+    return Path.home() / ".nuea-ai" / "prices" / "thaiwatsadu.csv"
+
+
+def _cell(v):
+    """One short line of plain text; a cell a spreadsheet would run as a formula gets a leading apostrophe."""
+    v = "".join(" " if unicodedata.category(c) == "Cc" else c for c in str(v) if unicodedata.category(c) != "Cf")
+    v = " ".join(v.split())[:MAX_CELL]
+    return "'" + v if unicodedata.normalize("NFKC", v[:1]).startswith(("=", "+", "-", "@")) else v   # NFKC: full-width ＝ too
+
+
+def _number(v):
+    return v == "" or re.fullmatch(r"[0-9][0-9,]*(\.[0-9]+)?", v) is not None
+
+
+def _line(r, today):
+    """(the checked line, its age in days), or ValueError saying what is wrong with it."""
+    r = [_cell(c) for c in r]
+    if len(r) != 12 or not r[0]:
+        raise ValueError(f"expected {len(COLS)} columns ({', '.join(COLS)}) and a label")
+    if not re.fullmatch(r"[0-9+ ]*", r[2]) or not _number(r[4]) or not _number(r[5]):
+        raise ValueError("code must be digits, regular and now must be numbers or empty")
+    if not r[2] and (r[4] or r[5]):
+        raise ValueError("a price needs the product code")
+    if not r[2] and not r[1]:
+        raise ValueError("a line with no product needs the search term that found none; a row that was not searched gets no line")
+    try:
+        if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", r[11]):
+            raise ValueError
+        age = (today - dt.date.fromisoformat(r[11])).days
+    except ValueError:
+        raise ValueError("seen must be yyyy-mm-dd, the day the price was on the store page") from None
+    if age < 0:
+        raise ValueError(f"seen {r[11]} is after today")
+    return r, age
+
+
+def _read(path):
+    """(line number, cells) of every non-empty line, header included."""
+    try:
+        with open(path, encoding="utf-8-sig", newline="") as fh:   # -sig: a file saved by Excel or Notepad starts with a BOM
+            rows = [(n, r) for n, r in enumerate(csv.reader(fh), start=1) if any(c.strip() for c in r)]
+    except (csv.Error, UnicodeDecodeError):
+        raise ValueError(f"{Path(path).name}: not a UTF-8 CSV file") from None
+    if len(rows) > MAX_LINES + 1:
+        raise ValueError(f"{Path(path).name}: more than {MAX_LINES} lines")
+    return rows
+
+
+def _write(path, rows, head=COLS):
+    """Write next to the old file, then swap: a crash never leaves half a file."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".nuea-")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8-sig", newline="") as fh:
+            csv.writer(fh).writerows([head] + rows)
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+def _saved(cache, today):
+    """(lines still usable, lines dropped: 30 days old, dated after today, or damaged)."""
+    cache = Path(cache)
+    if cache.is_symlink():
+        raise ValueError(f"{cache} is a link; the saved prices must be a plain file")
+    try:
+        rows = _read(cache)[1:] if cache.exists() else []
+    except ValueError:   # saved in another encoding, or not a CSV any more: start again rather than fail every run
+        cache.replace(cache.with_name(f"thaiwatsadu.unreadable-{today:%Y%m%d}.csv"))
+        return [], 1
+    good, dropped = [], 0
+    for _, r in rows:
+        try:
+            r, age = _line(r, today)
+        except ValueError:
+            dropped += 1
+            continue
+        if age < DAYS:
+            good.append(r)
+        else:
+            dropped += 1
+    return good, dropped
+
+
+def save(prices_csv, cache, today):
+    """Merge one run's prices file into the saved file. Returns (labels read, of them seen today, lines now saved)."""
+    src = Path(prices_csv)
+    named = re.fullmatch(r"prices_([0-9]{4})([0-9]{2})([0-9]{2})\.csv", src.name)
+    if not named or not src.is_file():
+        raise ValueError(f"{src.name}: save takes this run's prices file, <house folder>/boq/prices_<yyyymmdd>.csv")
+    rows = _read(src)
+    if len(rows) < 2:
+        raise ValueError(f"{src.name}: no price lines under the header")
+    (_, head), body = rows[0], rows[1:]
+    old = len(head) < 12   # written before the seen column existed: the day is in the file name
+    if (len(head) > 2 and re.fullmatch(r"[0-9+ ]+", head[2].strip())) or (not old and head[11].strip().lower() != "seen"):
+        raise ValueError(f"{src.name} line 1: must be the header line ({', '.join(COLS)}), not a price")
+    incoming = {}
+    for n, r in body:
+        r = r + [""] * (12 - len(r))
+        if old and not r[11].strip():
+            r[11] = "-".join(named.groups())
+        try:
+            r, _ = _line(r, today)
+            if r[0] in incoming and incoming[r[0]][2] != r[2]:
+                raise ValueError("this label is already on another line with a different product")
+        except ValueError as e:
+            raise ValueError(f"{src.name} line {n}: {e}") from None
+        r[8] = r[10] = ""   # price used and discount belong to the house they were worked out for
+        if r[2]:
+            r[9] = ""       # so does the pack arithmetic; a line with no product keeps its reason
+        incoming[r[0]] = r
+    kept = {r[0]: r for r in _saved(cache, today)[0]}
+    for label, r in incoming.items():
+        if (today - dt.date.fromisoformat(r[11])).days < DAYS and (label not in kept or r[11] >= kept[label][11]):
+            kept[label] = r
+    _write(cache, sorted(kept.values(), key=lambda r: r[11])[-MAX_LINES:])   # never write more than _read accepts
+    return len(incoming), sum(1 for r in incoming.values() if r[11] == today.isoformat()), len(kept)
+
+
+def fresh(cache, out, today):
+    """Write the lines under 30 days old to `out`. Returns the status line."""
+    out = Path(out)
+    if out.name != "saved_prices.csv" or not out.parent.is_dir():
+        raise ValueError("--out must be saved_prices.csv inside the house's boq folder, and that folder must exist")
+    if out.exists() or out.is_symlink():
+        out.unlink()   # a run that fails must not leave last run's list behind
+    usable, dropped = _saved(cache, today)
+    if not usable:
+        return f"saved prices: none usable ({dropped} lines 30 days old or unreadable) · search the store for every material"
+    _write(out, usable)
+    days = sorted(r[11] for r in usable)
+    until = dt.date.fromisoformat(days[0]) + dt.timedelta(days=DAYS - 1)
+    return (f"saved prices: {len(usable)} lines usable · seen {days[0]} to {days[-1]} · each line is usable for {DAYS} days"
+            f" from the day it was seen, the oldest through {until.isoformat()} · {dropped} lines dropped (30 days old"
+            f" or unreadable) · written to {out}")
+
+
+def selftest():
+    day = dt.date(2026, 12, 3)
+    old_head = COLS[:11]
+    with tempfile.TemporaryDirectory() as tmp:
+        cache, out = Path(tmp, "home", "thaiwatsadu.csv"), Path(tmp, "saved_prices.csv")
+        run1 = Path(tmp, "prices_20261203.csv")
+        _write(run1, [["DB12", "เหล็กข้ออ้อย", "60192337", "เหล็กข้ออ้อย DB12", "335", "172.75", "EACH", "", "172.75", "", "48"],
+                      ["ชักโครก C13440", "C13440", "", "", "", "", "", "", "", "ร้านไม่มีรุ่นนี้", "0"],
+                      ["สี", "สี", "60222796", "=HYPERLINK(1)", "2,160", "2160", "EACH", "2@2060", "2060", "ซื้อ 2 ถัง", "0"]], old_head)
+        assert save(run1, cache, day) == (3, 3, 3)                    # no seen column: the day comes from the file name
+        assert "3 lines usable" in fresh(cache, out, day + dt.timedelta(days=29))
+        got = {r[0]: r for _, r in _read(out)[1:]}
+        assert got["DB12"][11] == "2026-12-03" and got["DB12"][8] == ""      # price used is not kept
+        assert got["สี"][3] == "'=HYPERLINK(1)" and got["สี"][9] == ""       # a formula is defused; a house's quantity is not kept
+        assert got["ชักโครก C13440"][2] == "" and got["ชักโครก C13440"][9] == "ร้านไม่มีรุ่นนี้"   # not found keeps its reason
+        assert "none usable" in fresh(cache, out, day + dt.timedelta(days=30)) and not out.exists()   # no stale list left
+        # day 5: one line reused (same seen), one searched again; reuse must not extend the 30 days
+        run2 = Path(tmp, "prices_20261205.csv")
+        _write(run2, [["DB12", "เหล็กข้ออ้อย", "60192337", "เหล็กข้ออ้อย DB12", "335", "172.75", "EACH", "", "172.75", "", "48", "2026-12-03"],
+                      ["สี", "สี", "60222796", "สี 9 ลิตร", "2160", "2100", "EACH", "", "2100", "", "3", "2026-12-05"]])
+        assert save(run2, cache, day + dt.timedelta(days=2)) == (2, 1, 3)
+        fresh(cache, out, day + dt.timedelta(days=30))
+        assert [(r[0], r[5]) for _, r in _read(out)[1:]] == [("สี", "2100")]   # DB12 ran out on its own day
+        old = Path(tmp, "prices_20261201.csv")
+        _write(old, [["สี", "สี", "60222796", "สี 9 ลิตร", "2160", "1999", "EACH", "", "", "", "7"]], old_head)
+        save(old, cache, day + dt.timedelta(days=2))
+        fresh(cache, out, day + dt.timedelta(days=2))
+        assert {r[0]: r[5] for _, r in _read(out)[1:]}["สี"] == "2100"   # an older sighting never replaces a newer one
+        ok = ["x", "x", "", "", "", "", "", "", "", "", "", "2026-12-03"]
+        for bad in ([["x", "", "abc", "", "", "", "", "", "", "", "", "2026-12-03"]],          # code is not digits
+                    [ok[:11] + ["2026-12-09"]],                                                # seen after today
+                    [ok[:11] + ["3/12/69"]], [ok[:11] + ["20261203"]],                         # seen is not yyyy-mm-dd
+                    [ok[:11] + [""]],                                                          # new layout, no seen: reuse could grow younger
+                    [["x", "", "", "", "", "", "", "", "", "", "", "2026-12-03"]],             # not searched: no code, no term
+                    [["x", "x", "", "", "", "99", "", "", "", "", "", "2026-12-03"]],          # a price with no product
+                    [["x", "x", "1", "", "", "", "", "", "", "", "", "2026-12-03"],
+                     ["x", "x", "2", "", "", "", "", "", "", "", "", "2026-12-03"]],           # one label, two products
+                    []):                                                                       # header only: nothing was written
+            _write(run1, bad)
+            try:
+                save(run1, cache, day + dt.timedelta(days=2))
+            except ValueError:
+                pass
+            else:
+                raise AssertionError(bad)
+        for path in (Path(tmp, "prices_20261299.csv"), Path(tmp, "notes.csv")):                 # no such file; not a prices file
+            try:
+                save(path, cache, day)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError(path)
+        with open(run1, "w", encoding="utf-8", newline="") as fh:     # no header line: the first price would be eaten
+            csv.writer(fh).writerows([["a", "a", "", "", "", "", "", "", "", "", "", "2026-12-03"], ok])
+        try:
+            save(run1, cache, day + dt.timedelta(days=2))
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("headerless file")
+        assert len(_read(cache)) == 4                                 # a refused file changes nothing (header + 3)
+        with open(cache, "a", encoding="utf-8", newline="") as fh:    # someone edits the saved file by hand
+            csv.writer(fh).writerows([["bad", "t", "1", "n", "1", "1", "", "", "", "", "", "03/12/2026"],
+                                      ["ctl", "t", "1", "a\x1b[31m‮b" + "ก" * 300, "1", "1", "", "", "", "", "", "2026-12-04"]])
+        assert "4 lines usable · " in fresh(cache, out, day + dt.timedelta(days=2))   # the damaged line is dropped, the run goes on
+        got = {r[0]: r for _, r in _read(out)[1:]}
+        assert "bad" not in got and got["ctl"][3].startswith("a [31mb") and len(got["ctl"][3]) == MAX_CELL
+        cache.write_bytes(b"\xa1\xa2,\xff\n")                      # saved by a spreadsheet in another encoding
+        assert "none usable" in fresh(cache, out, day) and not cache.exists()
+        assert cache.with_name("thaiwatsadu.unreadable-20261203.csv").exists()
+        _write(run2, [["สี", "สี", "60222796", "สี 9 ลิตร", "2160", "2100", "EACH", "", "", "", "", "2026-12-03"]])
+        assert save(run2, cache, day) == (1, 1, 1)                    # and the next save starts a new file
+    print("selftest ok")
+
+
+def main(argv):
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+    today = dt.date.today()
+    try:
+        if argv == ["--selftest"]:
+            selftest()
+        elif len(argv) == 3 and argv[0] == "fresh" and argv[1] == "--out":
+            print(fresh(default_path(), argv[2], today))
+        elif len(argv) == 2 and argv[0] == "save":
+            read, new, total = save(argv[1], default_path(), today)
+            print(f"saved prices: {read} materials read from this run, {new} of them seen today · {total} lines kept in {default_path()}")
+        else:
+            print(__doc__)
+            return 2
+    except (OSError, ValueError, RuntimeError) as e:   # RuntimeError: no home folder
+        print(f"price_cache: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
+
