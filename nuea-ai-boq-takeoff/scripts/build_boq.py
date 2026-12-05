@@ -57,7 +57,7 @@ HEAD = ["ลำดับ", "รายการ", "ปริมาณ", "หน�
 
 
 def sheet_ref(name, numbers=False):
-    """A sheet name as a formula writes it. Quoted is the default: GridCraft 0.19 cannot read a bare Thai name with a
+    """A sheet name as a formula writes it. Quoted is the default: GridCraft 0.19 to 0.20.0 cannot read a bare Thai name with a
     tone mark (งานโครงสร้าง!F13). Apple Numbers is the opposite: it drops a formula whose quoted Thai name has a tone
     mark or an upper vowel, so --numbers writes a one-word name bare (as Excel itself does: อาคารAผ่อนตรง!G8)."""
     bare = numbers and name.isidentifier() and not re.fullmatch(r"[A-Za-z]{1,3}\d+|[Rr]\d*[Cc]\d*|TRUE|FALSE", name, re.I)

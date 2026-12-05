@@ -261,7 +261,7 @@ LibreOffice and Google Sheets; all totals are live formulas, so the user can typ
 came from when the file was built; it does not follow a price typed later).
 Ask which app the user opens it in. Apple Numbers drops every formula that names a Thai sheet in quotes, so its
 totals show 0: for Numbers add `--numbers` and name the file `BOQ-<name>-numbers.xlsx`. That file is for Numbers
-(and LibreOffice) only, because GridCraft 0.19 cannot read the unquoted names; GridCraft, Excel, LibreOffice and
+(and LibreOffice) only, because GridCraft (0.19 to 0.20.0) cannot read the unquoted names; GridCraft, Excel, LibreOffice and
 Google Sheets use the default file.
 If a `BOQ-<name>.xlsx` already exists, write to a new name (`BOQ-<name>-v2.xlsx`) and never overwrite it: the user
 may have typed prices into it. To carry those prices over, treat the old workbook as the user's price list (step 4).
@@ -290,7 +290,7 @@ the user to close the app and run `claude mcp remove gridcraft-app`.
 A12:F26`, or LibreOffice headless (`soffice --headless --convert-to xlsx --outdir <tmp> <file>`, then read the
 copy's values), or ask the user to open the file and read E22. Done when they match to the satang, no cell shows an
 error, and every row with a quantity has a note. Known: LibreOffice shows `#NAME?` in the Thai-words cell
-(`BAHTTEXT`); GridCraft and Excel compute it. GridCraft 0.17.0 could not export Thai text to PDF: to print, open the
+(`BAHTTEXT`); GridCraft and Excel compute it. GridCraft 0.17.0 to 0.20.0 could not export Thai text to PDF (0.20.0 draws it as wrong glyphs): to print, open the
 `.xlsx` in Excel or Google Sheets unless a newer GridCraft has fixed it.
 
 ### 6b. Instalments (when the user wants them)
