@@ -659,7 +659,7 @@ def selftest():
             with open(os.path.join(d, f), "w", encoding="utf-8") as fh:
                 fh.write(text)
         os.mkdir(os.path.join(d, "ST02_folder_spec.md"))   # a folder with a spec's name is skipped, not an error
-        s = source(["E42 ST01 ฐานราก", "E42 ST03 คานคอดิน", "E42 Walls"], d)
+        s = source(["NA42 ST01 ฐานราก", "NA42 ST03 คานคอดิน", "NA42 Walls"], d)
         assert s == dict(kind="construction", stages=["01", "03"], specs=2, specs_with_table=1), s
         line = source_line(s, 3, 5)
         assert "read the stage quantity tables first · stages ST01 ST03 · 2 spec files" in line, line
@@ -667,9 +667,9 @@ def selftest():
     with tempfile.TemporaryDirectory() as d:
         with open(os.path.join(d, "ST12_conduit_spec.md"), "w", encoding="utf-8") as fh:
             fh.write("# ST12\n\n## ตารางท่อ\n")
-        old = source(["E42 ST12 ไฟฟ้า"], d)
+        old = source(["NA42 ST12 ไฟฟ้า"], d)
         assert "older format" in source_line(old, 3, 5) and "1 spec files" in source_line(old, 3, 5), old
-    bare = source(["E42 ST01 ฐานราก"], "")
+    bare = source(["NA42 ST01 ฐานราก"], "")
     assert "no STnn spec files" in source_line(bare, 3, 5) and "0 spec files" in source_line(bare, 3, 5), bare
 
     # A construction model named by the contract: pieces sorted by their spec, "<PROJ> ST06 Walls" is not the sales walls
