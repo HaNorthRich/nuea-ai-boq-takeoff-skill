@@ -21,6 +21,16 @@ WALL = ((4, ("ฉาบ", "เซี้ยม")), (5, ("กรุ", "กาว",
 KINDS = ("โครงสร้าง", "สถาปัตย", "สุขาภิบาล", "ไฟฟ้า")   # a chapter sheet's kind comes from its name, not its place
 # Architecture sections by name (first match wins)
 ARCH = ((7, ("สุขภัณฑ์", "เบ็ดเตล็ด")), (6, ("ประตู", "หน้าต่าง", "งานสี")), (5, ("ฝ้า", "พื้น")), (4, ("ภายนอก",)))
+# A row that names the model's pieces (its 8th item: "STnn element type" keys from takeoff.md) takes its instalment from
+# their stage, so a construction model needs no word rules; (stage, element) first, then the stage. A stage not listed
+# here (a house's own stage) falls back to the word rules.
+BY_STAGE = {"ST00": 1, "ST01": 1, "ST02": 1, "ST03": 1, "ST03b": 1, "ST04": 1, "ST05": 1, "ST07": 2, "ST06": 3,
+            "ST16": 4, "ST08": 5, "ST11": 5, "ST09": 6, "ST10": 6, "ST13": 6, "ST14": 6, "ST15": 6,
+            "ST12": 7, "ST12b": 7, "ST17": 7, "ST18": 7, "ST19": 7}
+# (stage, element[, type]) first. A QS check moved buried conduit and its boxes to 4 (laid and photographed before
+# plaster; the wire stays 7) and the water tank and pump to 7 (set and tested last; septic and grease tanks stay 4)
+BY_STAGE_ELEMENT = {("ST06", "plaster"): 4, ("ST06", "bead"): 4, ("ST12b", "conduit"): 4, ("ST12b", "flex"): 4,
+                    ("ST12b", "box"): 4, ("ST16", "tank", "water"): 7, ("ST16", "pump"): 7}
 
 CHECKS = {   # (what to check, how to see it) · drafted by a QS reviewer, the first line per instalment is the clip's
     "ทุกงวด": [
@@ -124,16 +134,39 @@ def is_wall(sheet_no, section):
     return sheet_no == 1 and "ผนัง" in section
 
 
+def keys_stage(keys):
+    """The instalment a row's piece keys give, or None (no keys, or a stage BY_STAGE does not list). A row whose pieces
+    span instalments is paid with the last of them: its work is done when all its pieces are."""
+    ns = []
+    for key in keys or ():
+        stage, _, rest = key.partition(" ")
+        el = "(no element)" if rest.startswith("(no element)") else rest.split(" ")[0]
+        ty = rest[len(el):].strip()
+        n = BY_STAGE_ELEMENT.get((stage, el, ty)) or BY_STAGE_ELEMENT.get((stage, el)) or BY_STAGE.get(stage)
+        if n is None:
+            return None
+        ns.append(n)
+    return max(ns) if ns else None
+
+
+def row_stage(sheet_no, section, label, keys):
+    """(instalment, warning) of one BOQ row: its pieces' stage when it names them, else the word rules."""
+    n = keys_stage(keys)
+    return (n, "") if n else stage_of(sheet_no, section, label if is_wall(sheet_no, section) else None)
+
+
 def links(index):
-    """index (from build_boq.ops): [(sheet_no, sheet, code, name, total_row, [(label, row), …]), …]
+    """index (from build_boq.ops): [(sheet_no, sheet, code, name, total_row, [(label, row, piece keys or None), …]), …]
     → mapping rows [(sheet, text, cell row on that sheet, instalment, warning)]."""
     out = []
     for _, sheet, code, name, total, items in index:
         no = kind(sheet)
-        if is_wall(no, name):
-            out += [(sheet, f"{code} ผนัง · {lab.strip()}", row, *stage_of(no, name, lab)) for lab, row in items]
+        got = [row_stage(no, name, lab, keys) for lab, row, keys in items]
+        if is_wall(no, name) or len(set(got)) > 1:   # rows in more than one instalment: listed one by one
+            head = f"{code} ผนัง" if is_wall(no, name) else f"{code} {name}"
+            out += [(sheet, f"{head} · {lab.strip()}", row, *g) for (lab, row, _), g in zip(items, got)]
         else:
-            out.append((sheet, f"{code} {name}", total, *stage_of(no, name)))
+            out.append((sheet, f"{code} {name}", total, *got[0]))
     return out
 
 
@@ -146,11 +179,11 @@ def expected(d, e, b):
         no = kind(sheet["name"])
         for sec in sheet["sections"]:
             for row in sec["rows"]:
-                lab, q, u, m, g, note, sup = (list(row) + [None] * 7)[:7]
+                lab, q, u, m, g, note, sup, keys = (list(row) + [None] * 8)[:8]
                 if q is None:
                     continue
                 val = (r2(q * m) if m is not None and sup != CUSTOMER else 0) + (r2(q * g) if g is not None else 0)
-                n = stage_of(no, sec["name"], lab if is_wall(no, sec["name"]) else None)[0]
+                n = row_stage(no, sec["name"], lab, keys)[0]
                 work[n - 1] += val
     sub, price = e["subtotal"], e["total"]
     share = [w / sub if sub else 0 for w in work]

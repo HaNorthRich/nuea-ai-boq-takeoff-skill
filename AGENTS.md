@@ -40,6 +40,13 @@ After an install or update, tell the user to quit the agent (Claude Code or Code
 Proof that a copy works: `python3 <skill>/scripts/build_boq.py --selftest` prints `selftest ok`. The Blender check is
 INSTALL.md step 5.
 
+For maintainers, in this clone: `python3 tests/test_contract.py` (the element words against the names contract),
+`python3 tests/golden.py check <na42_house.blend> tests/golden/na42` (the whole chain on the example house: build
+`na42_house.blend` with nuea-ai-blender-house's `examples/na42/scripts/build_all.py` in a copy of that folder) and
+`python3 tests/mutations.py <same model> tests/golden/na42` (each check must catch its mutant). The example house has
+no house folder, so M4 and M1's drawings check are skipped there (each says so): `--house <house folder>` on a house
+with a `house-spec.json` and drawings runs them.
+
 ## Keep to these
 
 - Install software, or replace an installed copy, only after the user says yes.

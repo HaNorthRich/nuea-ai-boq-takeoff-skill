@@ -49,6 +49,7 @@ MONEY = "#,##0.00"
 # Thai text needs a Thai font or it sits off the digit baseline in GridCraft
 FONT = {"darwin": "Sukhumvit Set", "win32": "Leelawadee UI"}.get(sys.platform, "Noto Sans Thai")
 CUSTOMER = "ลูกค้า"   # a row with this in the supplier column is priced but left out of the total
+KEY = re.compile(r"ST\d\d[a-z]? (\(no element\)|[A-Za-z0-9_]+)( [^\n]{1,80})?")   # a takeoff.md stage line's head
 RATES = {"overhead": 0.05, "profit": 0.10, "vat": 0.07}   # sample defaults: set your own in the file's "rates"
 RESERVED = ("สรุปราคา", "ข้อมูลโครงการ", card.SHEET, *instalments.SHEETS)
 FORMULA = re.compile("[\\s\u200b-\u200f\u2060\ufeff\u00ad\\x00-\\x1f]*(=|\\+|@|-(?=\\S))")   # what a spreadsheet may read as a formula
@@ -117,6 +118,9 @@ def check(d):
         raise bad("rates ใส่ได้แค่ overhead profit vat เป็นเศษส่วน 0 ถึงน้อยกว่า 1 (7% = 0.07)")
     if any(not isinstance(t, str) for t in d.get("notes") or []):
         raise bad("notes ต้องเป็นรายการข้อความ")
+    ex = d.get("excluded") or {}   # pieces of the model with no row, each with its reason (scripts/boq_coverage.py)
+    if not isinstance(ex, dict) or any(not KEY.fullmatch(k) or not isinstance(v, str) or not v.strip() for k, v in ex.items()):
+        raise bad('excluded ต้องเป็น {"STnn element type": "เหตุผล"}')
     for key, width, nums in (("facts", 2, ()), ("key", 4, ()), ("pieces", 6, (2, 4))):
         for row in d.get(key) or []:
             if not isinstance(row, list) or len(row) != width or any(not _num(row[i]) for i in nums) \
@@ -135,8 +139,13 @@ def check(d):
                 raise bad(f'หมวดย่อยใน {sheet["name"]} ต้องมี code และ name เป็นข้อความ')
             if not isinstance(sec.get("rows"), list) or not sec["rows"]:
                 raise bad(f'หมวดย่อยว่าง: {sec["code"]} {sec["name"]}')   # an empty section makes its SUM wrap
-            if any(not isinstance(r, list) or not 3 <= len(r) <= 7 for r in sec["rows"]):
-                raise bad(f'แถวใน {sec["code"]} ต้องเป็น [รายการ, ปริมาณ, หน่วย, ราคาวัสดุ, ค่าแรง, หมายเหตุ, ผู้จัดหา]')
+            if any(not isinstance(r, list) or not 3 <= len(r) <= 8 for r in sec["rows"]):
+                raise bad(f'แถวใน {sec["code"]} ต้องเป็น [รายการ, ปริมาณ, หน่วย, ราคาวัสดุ, ค่าแรง, หมายเหตุ, ผู้จัดหา, ชิ้นในโมเดล]')
+            for r in sec["rows"]:   # the 8th item: the takeoff.md lines ("STnn element type") the row counts
+                if len(r) == 8 and r[7] is not None and not (isinstance(r[7], list) and r[7] and all(
+                        isinstance(k, str) and KEY.fullmatch(k) for k in r[7])):
+                    raise bad(f'ช่องที่ 8 (ชิ้นในโมเดล) ต้องเป็นรายการ "STnn element type" จาก takeoff.md หรือ null: '
+                              f'{sec["code"]} {r[0]}')
     low = [n.strip().casefold() for n in names]
     if len(set(low)) != 4 or any(len(n) > 31 or set(n) & set("[]:*?/\\'") or n.strip() in RESERVED for n in names):
         raise bad(f"ชื่อชีตซ้ำ ยาวเกิน 31 ตัว ใช้ชื่อ {RESERVED} หรือมีอักขระที่ชีตไม่รับ: {names}")
@@ -281,7 +290,7 @@ def ops(d, blank=False, numbers=False, pay=True):
         cmd("home.insertSheet", name=name, before=i + 1 if has_info else i + 2)
 
     totals = {}   # sheet → (row of the sheet total, row of the customer-supplied value)
-    index = []    # per section: (sheet no, sheet, code, name, total row, [(item label, row)]) for the แบ่งงวด tab
+    index = []    # per section: (sheet no, sheet, code, name, total row, [(item label, row, piece keys)]) for the แบ่งงวด tab
     for no, sheet in enumerate(d["sheets"]):
         name = sheet["name"]
         cmd("sheet.activate", sheet=name)
@@ -301,7 +310,7 @@ def ops(d, blank=False, numbers=False, pay=True):
             cmd("home.alignCenter", range=f"A{r}")
             r += 1
             a = r
-            items = [(row[0], a + i) for i, row in enumerate(sec["rows"])]
+            items = [(row[0], a + i, row[7] if len(row) > 7 else None) for i, row in enumerate(sec["rows"])]
             for row in sec["rows"]:
                 lab, q, u, e, g, note, sup = (list(row) + [None] * 7)[:7]
                 if blank:
@@ -838,6 +847,63 @@ def selftest():
     kw = instalments.expected(dw, expected(dw), SimpleNamespace(**globals()))
     # brick 1,000 → 3 · plaster 1,600 + the sanitary sheet's 52,695 → 4 · tiling 1,500 + 750 → 5
     assert kw["work"][2:5] == [1000.0, 54295.0, 2250.0] and abs(sum(kw["share"]) - 1) < 1e-9, kw["work"]
+    # rows that name the model's pieces (8th item): the stage decides, word rules only for rows without keys
+    ks = instalments.keys_stage
+    assert [ks(["ST01 concrete F1"]), ks(["ST06 masonry WL"]), ks(["ST06 plaster PL1"]), ks(["ST13 (no element) PC_Ceil_2"]),
+            ks(["ST03b termite_area TM"]), ks(["ST19 piece FR_B1"]), ks(None), ks(["ST99 piece X"])] == [1, 3, 4, 6, 1, 7, None, None]
+    assert ks(["ST06 masonry WL", "ST06 plaster PL1"]) == 4 and ks(["ST01 concrete F1", "ST99 piece X"]) is None
+    assert [ks(["ST12b conduit 1/2"]), ks(["ST12b box EL9"]), ks(["ST12b wire 2.5"]), ks(["ST16 tank water"]),
+            ks(["ST16 tank septic"]), ks(["ST16 pump PUMP"]), ks(["ST16 pipe W_2"])] == [4, 4, 7, 7, 4, 7, 4]
+    assert ks(["ST06 bead BD1"]) == 4
+    # the table as DECISIONS.md ADR-007 item 6 states it, stage by stage
+    adr = {1: "ST00 ST01 ST02 ST03 ST03b ST04 ST05", 2: "ST07", 3: "ST06", 4: "ST16", 5: "ST08 ST11",
+           6: "ST09 ST10 ST13 ST14 ST15", 7: "ST12 ST12b ST17 ST18 ST19"}
+    assert {st: n for n, sts in adr.items() for st in sts.split()} == instalments.BY_STAGE, instalments.BY_STAGE
+    # a one-line keyed section takes its keys' instalment, not the word rules (which say 1 for a structure sheet)
+    lk = instalments.links
+    assert lk([(0, "งานโครงสร้าง", "1.2", "งานรั้วกระบะหน้าบ้าน", 9, [("ก", 7, ["ST19 concrete FR_PL"]), ("ข", 8, ["ST19 rebar FR_PL"])])]) == \
+        [("งานโครงสร้าง", "1.2 งานรั้วกระบะหน้าบ้าน", 9, 7, "")]
+    assert [(x[2], x[3]) for x in lk([(0, "งานโครงสร้าง", "1.2", "งานรั้วกระบะหน้าบ้าน", 9, [("ก", 7, ["ST19 concrete FR_PL"]),
+                                                                                         ("ข", 8, ["ST01 excavation F1"])])])] == [(7, 7), (8, 1)]
+    # a structure section whose rows fall in two instalments is listed row by row; a one-stage section stays one line
+    dk = {**d, "sheets": [{**d["sheets"][0], "sections": [
+        {"code": "1.1", "name": "งานโครงสร้าง ฐานราก", "rows": [row("คอนกรีตฐานราก", 4.5, "ลบ.ม.", 2800, 450, "", None, ["ST01 concrete F1"]),
+                                                          row("เหล็ก DB12", 30, "เส้น", 300, 40, "", None, ["ST01 rebar F1"])]},
+        {"code": "1.2", "name": "งานรั้วกระบะหน้าบ้าน", "rows": [row("คอนกรีตกระบะ", 1.0, "ลบ.ม.", 2800, 450, "", None, ["ST19 concrete FR_PL"]),
+                                                            row("ขุดดิน", 2, "ลบ.ม.", None, 100, "", None, ["ST01 excavation F1"])]}]}] + d["sheets"][1:]}
+    check(dk)
+    with tempfile.TemporaryDirectory() as tmp:
+        x = os.path.join(tmp, "k.xlsx")
+        write_xlsx(ops(dk), x)
+        pay = load_workbook(x)["แบ่งงวด"]
+        got = [(pay[f"B{r}"].value.strip(), pay[f"D{r}"].value) for r in range(27, 30)]
+        assert got == [("1.1 งานโครงสร้าง ฐานราก", 1), ("1.2 งานรั้วกระบะหน้าบ้าน · คอนกรีตกระบะ", 7),
+                       ("1.2 งานรั้วกระบะหน้าบ้าน · ขุดดิน", 1)], got
+    kk = instalments.expected(dk, expected(dk), SimpleNamespace(**globals()))
+    assert kk["work"][0] == r2(4.5 * 3250 + 30 * 340 + 200) and kk["work"][6] == r2(3250 + 52695.0), kk["work"]
+    for bad_ex in ({"ST01 concrete F1": ""}, {"concrete F1": "x"}, ["ST01 concrete F1"]):
+        try:
+            check({**dk, "excluded": bad_ex})
+        except ValueError:
+            continue
+        raise AssertionError(f"excluded passed: {bad_ex!r}")
+    check({**dk, "excluded": {"ST07 (no element) RF_Tiles": "ใช้ตรวจทานเท่านั้น"}})
+    one = lambda r: {**dk, "sheets": [{**dk["sheets"][0], "sections": [{"code": "1.1", "name": "x", "rows": [r]}]}] + dk["sheets"][1:]}
+    check(one(row("คอนกรีต", 1, "ลบ.ม.", 1, 1, "", None, None)))   # a null 8th item: a row with no piece
+    for bad_d in (one(row("คอนกรีต", 1, "ลบ.ม.", 1, 1, "", None, ["ST01 concrete F1"], "เกิน")),
+                  {**dk, "excluded": {"ST01 concrete F1": "  "}}):
+        try:
+            check(bad_d)
+        except ValueError:
+            continue
+        raise AssertionError("a 9-item row or a blank reason passed")
+    for bad_keys in ([], ["concrete F1"], ["ST01"], "ST01 concrete F1", [1], ["ST01 concrete F1\nทำอย่างอื่น"]):
+        try:
+            check({**dk, "sheets": [{**dk["sheets"][0], "sections": [{"code": "1.1", "name": "x", "rows": [
+                row("คอนกรีต", 1, "ลบ.ม.", 1, 1, "", None, bad_keys)]}]}] + dk["sheets"][1:]})
+        except ValueError:
+            continue
+        raise AssertionError(f"8th item passed: {bad_keys!r}")
     # border presets mean what GridCraft's do: the edges of the range
     with tempfile.TemporaryDirectory() as tmp:
         bx, g = os.path.join(tmp, "b.xlsx"), "#C7C7CC"

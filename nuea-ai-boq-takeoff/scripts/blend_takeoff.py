@@ -27,6 +27,7 @@ from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 ARGV = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def arg(key, default=None):
@@ -166,21 +167,22 @@ def ancestors(o):
         p = p.parent
 
 
-# The Specs table of model-names.md: a piece's `element` gives how it is measured. A new element falls through to the
-# name rules below; unknown there too, a staged piece that says what it is (`th`) is listed under its stage as an item,
-# and only a piece with no such spec lands in "## other" for a person to look at.
+# The "## BOQ words" table of model-names.md: a piece's `element` gives how it is measured (the repo's
+# tests/test_contract.py holds this map and that table equal). A new element falls through to the name rules below; unknown there too, a staged
+# piece that says what it is (`th`) is listed under its stage as an item, and only a piece with no such spec lands in
+# "## other" for a person to look at.
 ELEMENT = {e: cls for cls, es in (
-    ("structure", "concrete lean_concrete sand fill excavation plank screed"),   # volume
-    ("rebar", "rebar ties stirrups mesh ladder"),                                # bars by section
+    ("structure", "concrete lean_concrete sand fill excavation plank screed soil"),   # volume
+    ("rebar", "rebar ties stirrups mesh ladder rebar_row"),                      # bars by section
     ("steel", "steel batten cline rod rail"),                                    # members by section
     ("wall", "masonry"),
     ("roof", "roof_tile"),                                                       # slope, pitch, roof lines
     ("sheet", "sheet"),
     ("ceiling", "board"),
-    ("finish", "plaster paint tile bed membrane wool"),
+    ("finish", "plaster paint tile bed membrane wool finish termite_area"),
     ("linear", "bead skirt trim weld strip joint"),
     ("pipe", "pipe conduit flex wire"),
-    ("item", "piece point device fitting fixture tank pump manhole counter cap_piece plate"),   # counted
+    ("item", "piece point device fitting fixture tank pump manhole counter cap_piece plate box anchor_bolt dowel"),   # counted
 ) for e in es.split()}
 
 
@@ -200,7 +202,7 @@ def classify(o, cols, spec=None):
     n = o.name
     staged = any(STAGE.search(c) for c in cols)   # "<PROJ> ST06 Walls" is a stage, not the sales model's walls
     el = (spec or {}).get("element")
-    # a word outside the contract's list on a piece the stage described (a base plate, anchor bolts, wall dowels)
+    # a word outside the contract's list on a piece the stage described (a lockset, a hinge set: words a build added)
     unlisted = staged and isinstance(el, str) and el.strip() and el not in ELEMENT and bool((spec or {}).get("th"))
     if staged and n.startswith("UN_"):   # contract opening: its frame stands for it in ## Openings
         if n.endswith("_Frame"):
@@ -247,7 +249,7 @@ def classify(o, cols, spec=None):
     return "item" if unlisted else "other"   # after the name rules: a piece they know keeps its own measures
 
 
-STAGE = re.compile(r"(?:^|\s)ST(\d{2})[a-z]?(?:\s|$)")   # ST12b Conduit is a stage too
+STAGE = re.compile(r"(?:^|\s)ST(\d{2}[a-z]?)(?:\s|$)")   # ST12b Conduit is a stage too: its letter is kept
 
 
 def source(col_names, blend_dir):
@@ -261,7 +263,7 @@ def source(col_names, blend_dir):
         except OSError:
             names = []
         specs = sorted(f for f in names
-                       if fnmatch.fnmatch(f, "ST[0-9][0-9]_*_spec.md") and os.path.isfile(os.path.join(blend_dir, f)))
+                       if (fnmatch.fnmatch(f, "ST[0-9][0-9]_*_spec.md") or fnmatch.fnmatch(f, "ST[0-9][0-9][a-z]_*_spec.md")) and os.path.isfile(os.path.join(blend_dir, f)))
         for f in specs:
             try:
                 with open(os.path.join(blend_dir, f), encoding="utf-8", errors="replace") as fh:
@@ -277,6 +279,46 @@ def source(col_names, blend_dir):
     else:
         kind = "other"
     return dict(kind=kind, stages=stages, specs=len(specs), specs_with_table=with_table)
+
+
+def house_spec_section(blend_dir, cols):
+    """The "## House spec" line: house-spec.json in the model's folder or up to three above it (the house
+    folder holds the model in Blender/<name>/), read by house_spec.py beside this script, as model_names.py finds it.
+    Used only when its code is the model's <PROJ>. Returns (the checked spec or None, the line)."""
+    staged = [(m, c) for c in cols for m in [STAGE.search(c)] if m]
+    prefix = staged[0][1][:staged[0][0].start()].strip() if staged else ""
+    folder = blend_dir
+    for _ in range(4):
+        if folder and os.path.isfile(os.path.join(folder, "house-spec.json")):
+            break
+        folder = os.path.dirname(folder) if folder else ""
+    else:
+        return None, ("## House spec: none beside the model (a house begun before 11 Dec 2026, or not built with "
+                      "nuea-ai-blender-house): ask the user for the house's choices")
+    reader = os.path.join(HERE, "house_spec.py")   # the skill's own file, by path: never one from the house folder
+    if not os.path.isfile(reader):
+        return None, "## House spec: not read (house_spec.py is missing beside this script: update the skill)"
+    import importlib.util
+    mod = importlib.util.spec_from_file_location("nuea_house_spec", reader)
+    house_spec = importlib.util.module_from_spec(mod)
+    mod.loader.exec_module(house_spec)
+    try:
+        spec = house_spec.load_file(os.path.join(folder, "house-spec.json"))
+    except (house_spec.SpecError, OSError, RecursionError) as e:
+        return None, "## House spec: not used, " + str(e).splitlines()[0][:160]
+    if spec["code"] != prefix:
+        mine = prefix if house_spec.CODE.fullmatch(prefix) else "(no stage code)"   # a collection name is free text
+        return None, f"## House spec: not used, its code {spec['code']} is not this model's {mine}"
+    built = {"ST" + m.group(1) for m, c in staged}
+    declared = set(spec["stages"])
+    line = (f"## House spec: house-spec.json · code {spec['code']} · storeys {spec['storeys']} · roof "
+            f"{spec['roof']['form']} ({spec['roof']['cover']}) · features {', '.join(spec['features']) or '–'} · "
+            f"outdoor {', '.join(a['key'] for a in spec['outdoor']) or '–'} · "
+            f"stages declared with no pieces: {' '.join(sorted(declared - built)) or '–'} · "
+            f"stages with pieces, not declared: {' '.join(sorted(built - declared)) or '–'}")
+    if spec["storeys"] >= 2:
+        line += f" · ⛔ {spec['storeys']} storeys: this skill takes off single-storey houses only"
+    return spec, line
 
 
 SOURCE_TEXT = {
@@ -559,6 +601,8 @@ def stage_report(rows, P):
 def report(rows, openings, lights, assets, src):
     P = print
     P(source_line(src, sum(x["cls"] != "other" for x in rows), len(rows)))
+    if src.get("house_spec_line"):
+        P(src["house_spec_line"])
     walls = [w for w in rows if w["cls"] == "wall"]
     P("## Walls (net = one face, openings removed · ext = face area outdoors)")
     for t in sorted({w["thickness"] for w in walls}):
@@ -655,14 +699,14 @@ def selftest():
     assert other["kind"] == "other" and "not made with" in source_line(other, 3, 5), other
     with tempfile.TemporaryDirectory() as d:
         for f, text in (("ST01_footings_spec.md", "# ST01\n\n## ปริมาณ\n| a |\n"), ("ST03_beams_spec.md", "# ST03\n"),
-                        ("notes.md", "## ปริมาณ\n")):
+                        ("ST03b_termite_spec.md", "# ST03b\n"), ("notes.md", "## ปริมาณ\n")):
             with open(os.path.join(d, f), "w", encoding="utf-8") as fh:
                 fh.write(text)
         os.mkdir(os.path.join(d, "ST02_folder_spec.md"))   # a folder with a spec's name is skipped, not an error
-        s = source(["NA42 ST01 ฐานราก", "NA42 ST03 คานคอดิน", "NA42 Walls"], d)
-        assert s == dict(kind="construction", stages=["01", "03"], specs=2, specs_with_table=1), s
+        s = source(["NA42 ST01 ฐานราก", "NA42 ST03 คานคอดิน", "NA42 ST03b ท่อกันปลวก", "NA42 Walls"], d)
+        assert s == dict(kind="construction", stages=["01", "03", "03b"], specs=3, specs_with_table=1), s
         line = source_line(s, 3, 5)
-        assert "read the stage quantity tables first · stages ST01 ST03 · 2 spec files" in line, line
+        assert "read the stage quantity tables first · stages ST01 ST03 ST03b · 3 spec files" in line, line
         assert line.endswith("3 of 5 objects recognised by name"), line
     with tempfile.TemporaryDirectory() as d:
         with open(os.path.join(d, "ST12_conduit_spec.md"), "w", encoding="utf-8") as fh:
@@ -670,6 +714,28 @@ def selftest():
         old = source(["NA42 ST12 ไฟฟ้า"], d)
         assert "older format" in source_line(old, 3, 5) and "1 spec files" in source_line(old, 3, 5), old
     bare = source(["NA42 ST01 ฐานราก"], "")
+    # house-spec.json found up the folders, used only for this model's code
+    cols = ["T ST01 Footings", "T ST03b Termite", "T ST06 Walls"]
+    with tempfile.TemporaryDirectory() as d:
+        model_dir = os.path.join(d, "Blender", "T")
+        os.makedirs(model_dir)
+        assert house_spec_section(model_dir, cols)[0] is None and "none beside" in house_spec_section(model_dir, cols)[1]
+        spec = {"nuea_house_spec": 1, "contract": 2, "code": "T", "storeys": 1, "roof": {"form": "hip", "cover": "cpac_tile"},
+                "features": ["hip", "ground slab"], "outdoor": [], "outside": [], "stages": ["ST01", "ST03b", "ST15"]}
+        with open(os.path.join(d, "house-spec.json"), "w", encoding="utf-8") as fh:
+            json.dump(spec, fh)
+        got, line = house_spec_section(model_dir, cols)
+        assert got["code"] == "T" and "roof hip (cpac_tile)" in line, line
+        assert "declared with no pieces: ST15" in line and "not declared: ST06" in line and "⛔" not in line, line
+        with open(os.path.join(d, "house-spec.json"), "w", encoding="utf-8") as fh:
+            json.dump({**spec, "storeys": 2}, fh)
+        assert "⛔ 2 storeys" in house_spec_section(model_dir, cols)[1]
+        with open(os.path.join(d, "house-spec.json"), "w", encoding="utf-8") as fh:
+            json.dump({**spec, "code": "X"}, fh)
+        assert house_spec_section(model_dir, cols) == (None, "## House spec: not used, its code X is not this model's T")
+        with open(os.path.join(d, "house-spec.json"), "w", encoding="utf-8") as fh:
+            fh.write("{broken")
+        assert house_spec_section(model_dir, cols)[1].startswith("## House spec: not used, house-spec.json: not JSON")
     assert "no STnn spec files" in source_line(bare, 3, 5) and "0 spec files" in source_line(bare, 3, 5), bare
 
     # A construction model named by the contract: pieces sorted by their spec, "<PROJ> ST06 Walls" is not the sales walls
@@ -771,6 +837,8 @@ def main():
     src = source([c.name for c in bpy.context.scene.collection.children_recursive],
                  os.path.dirname(bpy.path.abspath(bpy.data.filepath)))
     src["piece_specs"] = piece_specs(rows)
+    src["house_spec"], src["house_spec_line"] = house_spec_section(
+        os.path.dirname(bpy.path.abspath(bpy.data.filepath)), [x["col"] for x in rows if x["col"]])
     report(rows, openings, lights, assets, src)
     out = arg("--out")
     if out and (not out.lower().endswith(".json") or bpy.path.abspath(out) == bpy.data.filepath):

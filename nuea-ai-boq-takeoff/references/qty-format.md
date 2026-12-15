@@ -33,9 +33,10 @@ One JSON file per house. `build_boq.py` reads it, checks it, and builds the work
 |---|---|---|
 | `project` | no | Header text of every sheet and the info block of สรุปราคา. Missing keys print empty. |
 | `floor_area` | yes | Usable area in m² (rooms + porch, no carport). Used for บาท/ตร.ม. |
+| `excluded` | no | `{"STnn element type": "reason"}`: pieces of the model that no row counts, each with why (a display part, a quantity already in another row). `scripts/boq_coverage.py` reads it with the rows' 8th items |
 | `rates` | no | ค่าดำเนินการ, กำไร, VAT as fractions (7 % = 0.07). The defaults 0.05, 0.10, 0.07 are sample values: ask the user for theirs, and set `vat` to 0 when the quoting party is not VAT-registered. The prices in the example above are made up too. |
 | `sheets` | yes | **Exactly four** work categories, in the order they appear in สรุปราคา. `name` is the sheet tab (unique, at most 31 characters, none of `[]:*?/\'`). |
-| `sections[].rows[]` | yes | `[รายการ, ปริมาณ, หน่วย, ราคาวัสดุ, ค่าแรง, หมายเหตุ, ผู้จัดหา]`. The last two may be left off. |
+| `sections[].rows[]` | yes | `[รายการ, ปริมาณ, หน่วย, ราคาวัสดุ, ค่าแรง, หมายเหตุ, ผู้จัดหา, ชิ้นในโมเดล]`. The last three may be left off. `ชิ้นในโมเดล`: the keys of the takeoff.md stage lines the row counts, each the line's head without the `- ` (`"ST01 concrete F1"`, `"ST13 (no element) PC_Ceil_2"`), or `null`. A construction model's rows always carry them: they prove the BOQ counts every piece (`scripts/boq_coverage.py`) and place the row in its instalment by stage |
 | `notes` | no | Numbered lines under สรุปราคา (exclusions, price date). A line about checking by an engineer is always added first. |
 | `facts`, `key`, `pieces` | no | Build the ข้อมูลโครงการ sheet: building facts, headline quantities, and "per piece × count" rows. Leave all three out and the sheet is not made. |
 

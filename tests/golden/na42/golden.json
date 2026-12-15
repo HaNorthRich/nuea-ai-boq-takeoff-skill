@@ -1,0 +1,1234 @@
+{
+ "summary": {
+  "source": "## Source: nuea-ai-blender-house construction model, built stage by stage: each stage section below lists its pieces by element and type, with the quantities the stage counted on them (spec) beside what the geometry measures · stages ST00 ST01 ST02 ST03 ST04 ST05 ST06 ST07 ST08 ST09 ST10 ST11 ST12 ST12b ST13 ST14 ST15 ST16 ST17 ST18 · 779 pieces carry a spec · 785 of 795 objects recognised by name",
+  "house_spec": "## House spec: none beside the model (a house begun before 11 Dec 2026, or not built with nuea-ai-blender-house): ask the user for the house's choices",
+  "bought": [
+   "ST01 concrete F1",
+   "ST01 excavation F1",
+   "ST01 lean_concrete F1",
+   "ST01 rebar F1",
+   "ST01 sand F1",
+   "ST02 concrete P1",
+   "ST02 rebar P1",
+   "ST02 ties P1",
+   "ST03 concrete D10",
+   "ST03 concrete D8",
+   "ST03 concrete GB1",
+   "ST03 concrete GB4",
+   "ST03 concrete GB5",
+   "ST03 concrete J1",
+   "ST03 excavation GB1",
+   "ST03 excavation GB4",
+   "ST03 excavation GB5",
+   "ST03 lean_concrete GB1",
+   "ST03 lean_concrete GB4",
+   "ST03 lean_concrete GB5",
+   "ST03 rebar D10",
+   "ST03 rebar D10_long",
+   "ST03 rebar D8",
+   "ST03 rebar D8_long",
+   "ST03 rebar GB1",
+   "ST03 rebar GB4",
+   "ST03 rebar GB5",
+   "ST03 stirrups GB1",
+   "ST03 stirrups GB4",
+   "ST03 stirrups GB5",
+   "ST04 concrete GF1",
+   "ST04 concrete S1",
+   "ST04 fill GF1",
+   "ST04 fill S1",
+   "ST04 mesh GF1",
+   "ST04 rebar S1",
+   "ST05 concrete C1",
+   "ST05 plate C1",
+   "ST05 ties C1",
+   "ST06 bead SM1",
+   "ST06 bead SM2",
+   "ST06 concrete TC1",
+   "ST06 ladder LD1",
+   "ST06 masonry WL",
+   "ST06 plaster PL1",
+   "ST06 plaster PL2",
+   "ST06 plaster PL3",
+   "ST06 rebar TC1",
+   "ST06 steel AS",
+   "ST07 batten RB",
+   "ST07 board FB1",
+   "ST07 board FB3",
+   "ST07 cap_piece RC_hip_end",
+   "ST07 cap_piece RC_ridge",
+   "ST07 cap_piece RC_three_way",
+   "ST07 cap_piece RC_two_way",
+   "ST07 piece FA1",
+   "ST07 piece FS1",
+   "ST07 piece FS2",
+   "ST07 piece RD1",
+   "ST07 rail RD2",
+   "ST07 roof_tile RT1",
+   "ST07 steel HP",
+   "ST07 steel PS",
+   "ST07 steel RG",
+   "ST07 steel RT",
+   "ST07 strip RD3",
+   "ST07 weld RW1",
+   "ST08 board gyp",
+   "ST08 board mr",
+   "ST08 board smart",
+   "ST08 cline CF1",
+   "ST08 joint CJ1",
+   "ST08 joint CJ2",
+   "ST08 joint CJ3",
+   "ST08 piece CF4",
+   "ST08 piece CF5",
+   "ST08 piece CF6",
+   "ST08 piece CF7",
+   "ST08 piece CH1",
+   "ST08 rod CF3",
+   "ST08 steel CF2",
+   "ST09 paint PR1",
+   "ST09 paint PR2",
+   "ST09 paint PR3",
+   "ST09 paint PR4",
+   "ST10 paint PC1",
+   "ST10 paint PC2",
+   "ST10 paint PC4",
+   "ST10 paint PC6",
+   "ST11 bed FL1",
+   "ST11 bed FL2",
+   "ST11 bed FL3",
+   "ST11 bed P2",
+   "ST11 concrete ST1",
+   "ST11 excavation ST1",
+   "ST11 joint WP2",
+   "ST11 membrane WP1",
+   "ST11 mesh ST1",
+   "ST11 sand ST1",
+   "ST11 screed SC1",
+   "ST11 skirt skirt",
+   "ST11 tile FL1",
+   "ST11 tile FL2",
+   "ST11 tile FL3",
+   "ST11 tile P2",
+   "ST11 trim FN1",
+   "ST12 piece DL",
+   "ST12 piece EB10",
+   "ST12 piece EB16",
+   "ST12 piece EB20",
+   "ST12 piece EL0",
+   "ST12 piece EL5",
+   "ST12 piece EL6",
+   "ST12 piece EL7",
+   "ST12 piece EL8",
+   "ST12 piece EL_Box2x4",
+   "ST12 piece EL_Chase",
+   "ST12 piece EL_FlexConn",
+   "ST12 piece EL_Plate1",
+   "ST12 piece EL_Plate2",
+   "ST12 piece EL_PlateBlank",
+   "ST12 piece EL_PlateSO",
+   "ST12 piece EL_PlateTV",
+   "ST12 piece EL_SoffitHoles",
+   "ST12 piece EL_WallHoles",
+   "ST12 piece HOOD",
+   "ST12 piece LP",
+   "ST12 piece SO",
+   "ST12 piece SW",
+   "ST12 piece TV",
+   "ST12 piece WP",
+   "ST12 point AC",
+   "ST12 point WH",
+   "ST12 wire EW1.5",
+   "ST12 wire EW16",
+   "ST12 wire EW2.5",
+   "ST12 wire EW4",
+   "ST12 wire EWG1.5",
+   "ST12 wire EWG10",
+   "ST12 wire EWG2.5",
+   "ST12b conduit 1",
+   "ST12b conduit 1/2",
+   "ST12b conduit 3/4",
+   "ST12b flex EF",
+   "ST12b piece EL9",
+   "ST14 piece AL1",
+   "ST14 piece AL2",
+   "ST14 piece AL3",
+   "ST14 piece AL4",
+   "ST14 piece AL5",
+   "ST14 piece DF1",
+   "ST14 piece DF2",
+   "ST14 piece DH1",
+   "ST14 piece DH2",
+   "ST14 piece DH3",
+   "ST14 piece DR1",
+   "ST14 piece DR2",
+   "ST14 piece DS1",
+   "ST16 concrete pad",
+   "ST16 device aav",
+   "ST16 device cv",
+   "ST16 device fco",
+   "ST16 device fj",
+   "ST16 device gv",
+   "ST16 device gvnc",
+   "ST16 device meter",
+   "ST16 device ptrap",
+   "ST16 fitting CW_12_elbow",
+   "ST16 fitting CW_12_tee",
+   "ST16 fitting CW_1_elbow",
+   "ST16 fitting CW_1x34_tee",
+   "ST16 fitting CW_34_elbow",
+   "ST16 fitting CW_34_tee",
+   "ST16 fitting CW_34x12_tee",
+   "ST16 fitting S_4_elbow",
+   "ST16 fitting S_4_tee",
+   "ST16 fitting W_2_elbow",
+   "ST16 fitting W_2_elbow45",
+   "ST16 fitting W_2_wye",
+   "ST16 manhole mh",
+   "ST16 pipe AC_8",
+   "ST16 pipe CW_1",
+   "ST16 pipe CW_12",
+   "ST16 pipe CW_34",
+   "ST16 pipe S_4",
+   "ST16 pipe V_2",
+   "ST16 pipe W_2",
+   "ST16 pump pump",
+   "ST16 tank grease",
+   "ST16 tank septic",
+   "ST16 tank water",
+   "ST17 counter kitchen",
+   "ST17 counter kitchen_leg",
+   "ST17 fixture basin",
+   "ST17 fixture counter",
+   "ST17 fixture faucet",
+   "ST17 fixture grate",
+   "ST17 fixture kfaucet",
+   "ST17 fixture kstop",
+   "ST17 fixture mirror",
+   "ST17 fixture shower",
+   "ST17 fixture shvalve",
+   "ST17 fixture sink",
+   "ST17 fixture spray",
+   "ST17 fixture stop",
+   "ST17 fixture wc"
+  ],
+  "keys": {
+   "ST01 concrete F1": {
+    "n": 9,
+    "th": "คอนกรีตฐานราก"
+   },
+   "ST01 excavation F1": {
+    "n": 9,
+    "th": "ขุดดินฐานราก"
+   },
+   "ST01 lean_concrete F1": {
+    "n": 9,
+    "th": "คอนกรีตหยาบ 5 ซม."
+   },
+   "ST01 rebar F1": {
+    "n": 9,
+    "th": "เหล็กเสริมฐานราก"
+   },
+   "ST01 sand F1": {
+    "n": 9,
+    "th": "ทรายหยาบอัดแน่น 5 ซม."
+   },
+   "ST02 concrete P1": {
+    "n": 9,
+    "th": "คอนกรีตตอม่อ"
+   },
+   "ST02 rebar P1": {
+    "n": 9,
+    "th": "เหล็กยืนเสา (เส้นเดียวจากฐานถึงปลายเสา)"
+   },
+   "ST02 ties P1": {
+    "n": 9,
+    "th": "เหล็กปลอกตอม่อ"
+   },
+   "ST03 concrete D10": {
+    "n": 4,
+    "th": "คอนกรีตบ่าห้องน้ำ 0.10×0.10"
+   },
+   "ST03 concrete D8": {
+    "n": 2,
+    "th": "คอนกรีตบ่าพื้นเฉลียง 0.10×0.10"
+   },
+   "ST03 concrete GB1": {
+    "n": 6,
+    "th": "คอนกรีตคานคอดิน 0.20×0.40"
+   },
+   "ST03 concrete GB4": {
+    "n": 3,
+    "th": "คอนกรีตคานคอดิน 0.20×0.50"
+   },
+   "ST03 concrete GB5": {
+    "n": 1,
+    "th": "คอนกรีตคานคอดิน 0.20×0.60"
+   },
+   "ST03 concrete J1": {
+    "n": 13,
+    "th": "คอนกรีตหัวเสาช่วงคานคอดิน (เทพร้อมคาน)"
+   },
+   "ST03 excavation GB1": {
+    "n": 10,
+    "th": "ขุดร่องคานคอดิน"
+   },
+   "ST03 excavation GB4": {
+    "n": 3,
+    "th": "ขุดร่องคานคอดิน"
+   },
+   "ST03 excavation GB5": {
+    "n": 1,
+    "th": "ขุดร่องคานคอดิน"
+   },
+   "ST03 lean_concrete GB1": {
+    "n": 10,
+    "th": "คอนกรีตหยาบรองท้องคาน 5 ซม."
+   },
+   "ST03 lean_concrete GB4": {
+    "n": 3,
+    "th": "คอนกรีตหยาบรองท้องคาน 5 ซม."
+   },
+   "ST03 lean_concrete GB5": {
+    "n": 1,
+    "th": "คอนกรีตหยาบรองท้องคาน 5 ซม."
+   },
+   "ST03 rebar D10": {
+    "n": 4,
+    "th": "เหล็กบ่าห้องน้ำ"
+   },
+   "ST03 rebar D10_long": {
+    "n": 4,
+    "th": "เหล็กนอนบ่าห้องน้ำ"
+   },
+   "ST03 rebar D8": {
+    "n": 2,
+    "th": "เหล็กบ่าพื้นเฉลียง"
+   },
+   "ST03 rebar D8_long": {
+    "n": 2,
+    "th": "เหล็กนอนบ่าพื้นเฉลียง"
+   },
+   "ST03 rebar GB1": {
+    "n": 6,
+    "th": "เหล็กเสริมคานคอดิน"
+   },
+   "ST03 rebar GB4": {
+    "n": 3,
+    "th": "เหล็กเสริมคานคอดิน"
+   },
+   "ST03 rebar GB5": {
+    "n": 1,
+    "th": "เหล็กเสริมคานคอดิน"
+   },
+   "ST03 stirrups GB1": {
+    "n": 6,
+    "th": "เหล็กปลอกคานคอดิน"
+   },
+   "ST03 stirrups GB4": {
+    "n": 3,
+    "th": "เหล็กปลอกคานคอดิน"
+   },
+   "ST03 stirrups GB5": {
+    "n": 1,
+    "th": "เหล็กปลอกคานคอดิน"
+   },
+   "ST04 concrete GF1": {
+    "n": 1,
+    "th": "พื้นหล่อบนดิน 7 ซม."
+   },
+   "ST04 concrete S1": {
+    "n": 2,
+    "th": "คอนกรีตพื้น S1 หล่อในที่ 10 ซม."
+   },
+   "ST04 fill GF1": {
+    "n": 1,
+    "th": "ดินถมบดอัดใต้พื้น"
+   },
+   "ST04 fill S1": {
+    "n": 2,
+    "th": "ดินถมบดอัดใต้พื้น (แบบหล่อพื้น)"
+   },
+   "ST04 mesh GF1": {
+    "n": 1,
+    "th": "ไวร์เมชพื้น",
+    "area": 38.939
+   },
+   "ST04 rebar S1": {
+    "n": 2,
+    "th": "เหล็กพื้น S1",
+    "area": 8.1
+   },
+   "ST05 concrete C1": {
+    "n": 9,
+    "th": "คอนกรีตเสา"
+   },
+   "ST05 plate C1": {
+    "n": 9,
+    "th": "เพลทหัวเสา 160×160×6 มม."
+   },
+   "ST05 ties C1": {
+    "n": 9,
+    "th": "เหล็กปลอกเสา (รวมช่วงหัวเสาคานคอดิน)"
+   },
+   "ST06 bead SM1": {
+    "n": 1,
+    "th": "เซี้ยม KASSA มุมคม PVC 1.0 × 200 ซม. มุมเสา/มุมผนัง"
+   },
+   "ST06 bead SM2": {
+    "n": 1,
+    "th": "เซี้ยม KASSA มุมคม PVC 1.0 × 200 ซม. ขอบช่องเปิด (สองด้าน)"
+   },
+   "ST06 concrete TC1": {
+    "n": 8,
+    "th": "คอนกรีตเสาเอ็น"
+   },
+   "ST06 ladder LD1": {
+    "n": 8,
+    "th": "เหล็กเอ็นทับหลังสำเร็จรูป SHP 4 มม. × 30 ม."
+   },
+   "ST06 masonry WL": {
+    "n": 8,
+    "th": "อิฐมอญ 3 รู 6×10×20 ซม."
+   },
+   "ST06 plaster PL1": {
+    "n": 16,
+    "th": "ฉาบปูนผนัง 1.5 ซม."
+   },
+   "ST06 plaster PL2": {
+    "n": 9,
+    "th": "ฉาบปูนเสา (ผิวที่ไม่ติดผนัง)"
+   },
+   "ST06 plaster PL3": {
+    "n": 6,
+    "th": "ฉาบปูนข้างช่องเปิด (ความลึกเท่าผนัง)"
+   },
+   "ST06 rebar TC1": {
+    "n": 8,
+    "th": "เหล็กเสาเอ็น"
+   },
+   "ST06 steel AS": {
+    "n": 8,
+    "th": "อะเส 2C ประกบ 100×50×20×2.3 มม."
+   },
+   "ST07 (no element) RF_Tiles": {
+    "n": 1,
+    "th": ""
+   },
+   "ST07 batten RB": {
+    "n": 50,
+    "th": "แปอะลูซิงค์ PROFAST 0.50 มม. × 4 ม. แบ่งระยะเท่ากัน 0.32-0.34 ม."
+   },
+   "ST07 board FB1": {
+    "n": 4,
+    "th": "ไม้เชิงชาย เอสซีจี ลายไม้ 8 นิ้ว (20 × 400 × 1.6 ซม.)"
+   },
+   "ST07 board FB3": {
+    "n": 4,
+    "th": "ไม้ปิดกันนกลอนคู่ เอสซีจี (15 × 300 × 0.8 ซม.)"
+   },
+   "ST07 cap_piece RC_hip_end": {
+    "n": 4,
+    "th": "ครอบโค้งหางมน",
+    "count": 4.0
+   },
+   "ST07 cap_piece RC_ridge": {
+    "n": 76,
+    "th": "ครอบสันโค้ง",
+    "count": 76.0
+   },
+   "ST07 cap_piece RC_three_way": {
+    "n": 2,
+    "th": "ครอบโค้งสามทาง",
+    "count": 2.0
+   },
+   "ST07 cap_piece RC_two_way": {
+    "n": 1,
+    "th": "ครอบโค้งสองทาง",
+    "count": 1.0
+   },
+   "ST07 piece FA1": {
+    "n": 1,
+    "th": "เหล็กฉาก 50×50×2.3 มม. ยาว 15 ซม. รับไม้เชิงชาย",
+    "count": 32.0
+   },
+   "ST07 piece FS1": {
+    "n": 1,
+    "th": "สกรูปลายสว่านมีปีก 45 มม. (ไม้เชิงชาย → เหล็กฉาก)",
+    "count": 96.0
+   },
+   "ST07 piece FS2": {
+    "n": 1,
+    "th": "สกรูปลายแหลม 38 มม. @ 0.30 ม. (ชั้นนอก → 8 นิ้ว)",
+    "count": 110.0
+   },
+   "ST07 piece RD1": {
+    "n": 5,
+    "th": "ขาเหล็กยึดเหล็กรับครอบ (ชุด Dry Tech)",
+    "count": 30.0
+   },
+   "ST07 rail RD2": {
+    "n": 5,
+    "th": "เหล็กรับครอบ Dry Tech 3 ม./ท่อน"
+   },
+   "ST07 roof_tile RT1": {
+    "n": 1,
+    "th": "กระเบื้องคอนกรีต SCG ซีแพค สมูทคูล สีชาโดว์ เกรย์ 33×42 ซม."
+   },
+   "ST07 steel HP": {
+    "n": 4,
+    "th": "ตะเข้สัน 2C ประกบ 100×50×20×2.3 มม."
+   },
+   "ST07 steel PS": {
+    "n": 2,
+    "th": "ดั้ง 2C ประกบ 100×50×20×2.3 มม."
+   },
+   "ST07 steel RG": {
+    "n": 1,
+    "th": "อกไก่ 2C ประกบ 100×50×20×2.3 มม."
+   },
+   "ST07 steel RT": {
+    "n": 32,
+    "th": "จันทัน C 100×50×20×2.3 มม. @ 1.00 ม."
+   },
+   "ST07 strip RD3": {
+    "n": 10,
+    "th": "แผ่นรองใต้ครอบ Dry Tech กว้าง 0.15 ม. (ข้างละแถบ)"
+   },
+   "ST07 weld RW1": {
+    "n": 39,
+    "th": "รอยเชื่อมเหล็ก (fillet ~3 มม.)",
+    "length": 42.534
+   },
+   "ST08 board gyp": {
+    "n": 3,
+    "th": "แผ่นยิปซัมบอร์ด 9 มม. ขอบลาด 1.20 × 2.40 ม.",
+    "count": 21.0,
+    "area": 35.274
+   },
+   "ST08 board mr": {
+    "n": 1,
+    "th": "แผ่นยิปซัมบอร์ดกันชื้น 9 มม. 1.20 × 2.40 ม.",
+    "count": 3.0,
+    "area": 4.281
+   },
+   "ST08 board smart": {
+    "n": 2,
+    "th": "ฝ้าสมาร์ทบอร์ด SCG รุ่นเรียบ 60 × 120 × 0.4 ซม.",
+    "count": 70.0,
+    "area": 24.636
+   },
+   "ST08 cline CF1": {
+    "n": 6,
+    "th": "โครงคร่าว CS C-Line นน. 0.625 กก. ยาว 4 ม."
+   },
+   "ST08 joint CJ1": {
+    "n": 4,
+    "th": "รอยต่อฉาบเรียบ: เทปกระดาษ + ปูนฉาบรอยต่อยิปซัม",
+    "length": 38.16
+   },
+   "ST08 joint CJ2": {
+    "n": 1,
+    "th": "รอยต่อร่อง 5 มม.: ยาแนวโพลียูรีเทน",
+    "length": 57.356
+   },
+   "ST08 joint CJ3": {
+    "n": 1,
+    "th": "รอยต่อฉาบเรียบ (สมาร์ทบอร์ดภายนอก): เทปตาข่ายไฟเบอร์กลาส + วัสดุฉาบรอ…",
+    "length": 9.0
+   },
+   "ST08 piece CF4": {
+    "n": 6,
+    "th": "สกรูยึดฝ้าปลายสว่าน 18 มม. (@ 0.20 ม.)",
+    "count": 1595.0
+   },
+   "ST08 piece CF5": {
+    "n": 5,
+    "th": "ตัวล็อคโครง C-line clip (ทุกจุดตัดคร่าว)",
+    "count": 238.0
+   },
+   "ST08 piece CF6": {
+    "n": 6,
+    "th": "สปริงปรับระดับ (spring joiner)",
+    "count": 100.0
+   },
+   "ST08 piece CF7": {
+    "n": 6,
+    "th": "ฉากเหล็ก + ชุดหัวโครง ยึดลวดกับเหล็กหลังคา",
+    "count": 100.0
+   },
+   "ST08 piece CH1": {
+    "n": 1,
+    "th": "ช่องเซอร์วิสฝ้า 60 × 60 ซม. กรอบอะลูมิเนียม",
+    "count": 1.0
+   },
+   "ST08 rod CF3": {
+    "n": 6,
+    "th": "ลวด/ก้านแขวนฝ้า Ø 4 มม.",
+    "count": 100.0,
+    "length": 71.615
+   },
+   "ST08 steel CF2": {
+    "n": 5,
+    "th": "ฉากริมเหล็กชุบสังกะสี 20 × 20 มม. ยาว 4 ม."
+   },
+   "ST09 (no element) PR_Walls_in": {
+    "n": 1,
+    "th": ""
+   },
+   "ST09 (no element) PR_Walls_out": {
+    "n": 1,
+    "th": ""
+   },
+   "ST09 paint PR1": {
+    "n": 1,
+    "th": "สีรองพื้นปูนใหม่ JOTUN JOTAPLAST PRIMER 18 ลิตร (ภายนอก + ภายใน) · ผน…",
+    "area": 207.591
+   },
+   "ST09 paint PR2": {
+    "n": 1,
+    "th": "สีทาฝ้า JOTUN Essence Easy Ceiling 18 ลิตร สีขาวหมอก (รองพื้นฝ้ายิปซั…",
+    "area": 39.912
+   },
+   "ST09 paint PR3": {
+    "n": 1,
+    "th": "สีรองพื้นปูนใหม่ JOTUN JOTAPLAST PRIMER 18 ลิตร (ฝ้าสมาร์ทบอร์ดภายนอก…",
+    "area": 24.19
+   },
+   "ST09 paint PR4": {
+    "n": 1,
+    "th": "สีรองพื้น JOTUN JOTAPLAST PRIMER 18 ลิตร (ไม้เชิงชาย — รุ่นยังไม่ยืนย…",
+    "area": 9.43
+   },
+   "ST10 paint PC1": {
+    "n": 1,
+    "th": "สีน้ำภายในกึ่งเงา JOTUN Essence Cover Plus 9 ลิตร · ผนังภายใน (รหัสสี…",
+    "area": 96.733
+   },
+   "ST10 paint PC2": {
+    "n": 1,
+    "th": "สีน้ำกึ่งเงา JOTUN Jotashield Antifade Colours 2.5 แกลลอน · ผนังภายนอ…",
+    "area": 63.251
+   },
+   "ST10 paint PC4": {
+    "n": 1,
+    "th": "สีทาฝ้า JOTUN Essence Easy Ceiling 18 ลิตร สีขาวหมอก · ฝ้าภายใน 2 รอบ",
+    "area": 39.912
+   },
+   "ST10 paint PC6": {
+    "n": 1,
+    "th": "สีน้ำกึ่งเงา JOTUN Jotashield Antifade Colours 2.5 แกลลอน สีขาว · ฝ้า…",
+    "area": 33.62
+   },
+   "ST11 (no element) TL_Steps": {
+    "n": 1,
+    "th": ""
+   },
+   "ST11 bed FL1": {
+    "n": 1,
+    "th": "ปูนกาวซีเมนต์ จระเข้ฟ้า 20 กก."
+   },
+   "ST11 bed FL2": {
+    "n": 1,
+    "th": "ปูนกาวซีเมนต์ จระเข้ฟ้า 20 กก."
+   },
+   "ST11 bed FL3": {
+    "n": 1,
+    "th": "ปูนกาวซีเมนต์ จระเข้ฟ้า 20 กก."
+   },
+   "ST11 bed P2": {
+    "n": 1,
+    "th": "ปูนกาวซีเมนต์ จระเข้ฟ้า 20 กก."
+   },
+   "ST11 concrete ST1": {
+    "n": 2,
+    "th": "คอนกรีตบันได ค.ส.ล. (เทบนทรายอัดแน่น)"
+   },
+   "ST11 excavation ST1": {
+    "n": 2,
+    "th": "ขุดดินบันได"
+   },
+   "ST11 joint WP2": {
+    "n": 1,
+    "th": "ไฟเบอร์เมช จระเข้ 8×8 กว้าง 20 ซม. ม้วน 10 ม. (มุมผนัง–พื้น, มุมผนัง)",
+    "length": 17.32
+   },
+   "ST11 membrane WP1": {
+    "n": 1,
+    "th": "กันซึมชนิดยืดหยุ่น จระเข้ เฟล็กซ์ ชิลด์ 20 กก. 2 เที่ยว",
+    "area": 11.918
+   },
+   "ST11 mesh ST1": {
+    "n": 2,
+    "th": "ไวร์เมชบันได",
+    "area": 2.886
+   },
+   "ST11 sand ST1": {
+    "n": 2,
+    "th": "ทรายหยาบอัดแน่นรองบันได 5 ซม."
+   },
+   "ST11 screed SC1": {
+    "n": 1,
+    "th": "ปรับระดับพื้นก่อนปูกระเบื้อง ปูนทราย 1:3",
+    "area": 44.594
+   },
+   "ST11 skirt skirt": {
+    "n": 1,
+    "th": "บัวพื้น WPC CROBERN 10 × 200 × 0.8 ซม. สีขาว (ติดกาวตะปู)"
+   },
+   "ST11 tile FL1": {
+    "n": 1,
+    "th": "กระเบื้องแกรนิตโต้ 60 × 60 ซม. (พื้นห้องนอน นั่งเล่น ครัว)",
+    "area": 35.895
+   },
+   "ST11 tile FL2": {
+    "n": 1,
+    "th": "กระเบื้องแกรนิตโต้กันลื่น R11 30 × 30 ซม. (พื้นห้องน้ำ)",
+    "area": 4.123
+   },
+   "ST11 tile FL3": {
+    "n": 1,
+    "th": "กระเบื้องแกรนิตโต้ภายนอกสีเข้ม กันลื่น R11 60 × 60 ซม. (เฉลียง + บันไ…",
+    "area": 8.221
+   },
+   "ST11 tile P2": {
+    "n": 1,
+    "th": "กระเบื้องบุผนัง 30 × 60 ซม. วางนอน (ผนังห้องน้ำถึงฝ้า + กันเปื้อนครัว)",
+    "area": 21.88
+   },
+   "ST11 trim FN1": {
+    "n": 1,
+    "th": "จมูกบันไดอะลูมิเนียม ยางกันลื่น 3 แถว 50 × 25 มม. ยาว 6 ม."
+   },
+   "ST12 piece DL": {
+    "n": 1,
+    "th": "โคมดาวน์ไลท์ PHILIPS Meson 175 LED 20W 6500K (59469)",
+    "count": 21.0
+   },
+   "ST12 piece EB10": {
+    "n": 1,
+    "th": "เบรกเกอร์ลูกย่อย CHANG 10A 1P (ปลั๊กออน)",
+    "count": 2.0
+   },
+   "ST12 piece EB16": {
+    "n": 1,
+    "th": "เบรกเกอร์ลูกย่อย CHANG 16A 1P (ปลั๊กออน)",
+    "count": 4.0
+   },
+   "ST12 piece EB20": {
+    "n": 1,
+    "th": "เบรกเกอร์ลูกย่อย CHANG 20A 1P (ปลั๊กออน)",
+    "count": 2.0
+   },
+   "ST12 piece EL0": {
+    "n": 1,
+    "th": "แผงยึดมิเตอร์ไฟฟ้า + ฐานมิเตอร์ บนเสา A3 (มิเตอร์ของการไฟฟ้า — ตำแหน่…",
+    "count": 1.0
+   },
+   "ST12 piece EL5": {
+    "n": 1,
+    "th": "เครื่องทำน้ำอุ่น STIEBEL ELTRON DE 35 3,500 วัตต์ สีดำ",
+    "count": 1.0
+   },
+   "ST12 piece EL6": {
+    "n": 1,
+    "th": "แอร์ติดผนัง Inverter TCL T-VoxIN13S 12,283 BTU (ชุดในบ้าน)",
+    "count": 1.0
+   },
+   "ST12 piece EL7": {
+    "n": 1,
+    "th": "แอร์ TCL T-VoxIN13S (คอยล์ร้อน) บนขาแขวน",
+    "count": 1.0
+   },
+   "ST12 piece EL8": {
+    "n": 1,
+    "th": "หลักดินทองแดง 5/8\" × 2.40 ม. + แคลมป์",
+    "count": 1.0
+   },
+   "ST12 piece EL_Box2x4": {
+    "n": 1,
+    "th": "บล็อกฝัง 2×4 (สวิตช์ เต้ารับ เครื่องดูดควัน ทีวี จุดต่อเครื่องทำน้ำอุ…",
+    "count": 18.0
+   },
+   "ST12 piece EL_Chase": {
+    "n": 1,
+    "th": "กรีดผนังฝังท่อ (ลงสวิตช์/เต้ารับ · ขึ้นจากตู้ไฟ · สายดิน) + ฉาบปิด — …",
+    "count": 25.0,
+    "length": 42.536
+   },
+   "ST12 piece EL_FlexConn": {
+    "n": 1,
+    "th": "คอนเนคเตอร์ท่ออ่อน (2 ตัวต่อเส้น)",
+    "count": 42.0
+   },
+   "ST12 piece EL_Plate1": {
+    "n": 1,
+    "th": "หน้ากาก CHANG ซีรีส์ Y 1 ช่อง (สวิตช์ 1 ตัว)",
+    "count": 3.0
+   },
+   "ST12 piece EL_Plate2": {
+    "n": 1,
+    "th": "หน้ากาก CHANG ซีรีส์ Y 2 ช่อง (สวิตช์ 2 ตัว)",
+    "count": 2.0
+   },
+   "ST12 piece EL_PlateBlank": {
+    "n": 1,
+    "th": "หน้ากากปิดจุดต่อ (เครื่องทำน้ำอุ่น แอร์)",
+    "count": 2.0
+   },
+   "ST12 piece EL_PlateSO": {
+    "n": 1,
+    "th": "หน้ากากเต้ารับคู่ CHANG ซีรีส์ Y (ขนาดช่องตามรุ่น PCH-904 — ยืนยัน)",
+    "count": 10.0
+   },
+   "ST12 piece EL_PlateTV": {
+    "n": 1,
+    "th": "หน้ากากเต้ารับโทรทัศน์ CHANG ซีรีส์ Y (ยืนยันรุ่น)",
+    "count": 1.0
+   },
+   "ST12 piece EL_SoffitHoles": {
+    "n": 1,
+    "th": "เจาะฝ้าชายคาให้ท่อเมนผ่าน (ท่อขึ้นจากมิเตอร์ + ท่อลงหลังตู้ไฟ)",
+    "count": 2.0
+   },
+   "ST12 piece EL_WallHoles": {
+    "n": 1,
+    "th": "เจาะผนังเหนือฝ้าให้ท่อผ่าน",
+    "count": 7.0
+   },
+   "ST12 piece HOOD": {
+    "n": 1,
+    "th": "เต้ารับคู่มีกราวด์ CHANG ซีรีส์ Y PCH-904 สีขาว (จุดเครื่องดูดควัน)",
+    "count": 1.0
+   },
+   "ST12 piece LP": {
+    "n": 1,
+    "th": "ตู้คอนซูมเมอร์ CHANG A14 14 ช่อง พร้อมเมน 63A (มีไฟสัญญาณ)",
+    "count": 1.0
+   },
+   "ST12 piece SO": {
+    "n": 1,
+    "th": "เต้ารับคู่มีกราวด์ CHANG ซีรีส์ Y PCH-904 สีขาว",
+    "count": 9.0
+   },
+   "ST12 piece SW": {
+    "n": 1,
+    "th": "สวิตช์ทางเดียว CHANG ซีรีส์ Y CH-501N สีขาว",
+    "count": 7.0
+   },
+   "ST12 piece TV": {
+    "n": 1,
+    "th": "เต้ารับโทรทัศน์ CHANG ซีรีส์ Y สีขาว (รุ่นยืนยันกับผู้ใช้)",
+    "count": 1.0
+   },
+   "ST12 piece WP": {
+    "n": 1,
+    "th": "เต้ารับคู่กันน้ำมีกราวด์ พร้อมฝาครอบ IP44 สีขาว บนกล่องพักสาย (รุ่นยื…",
+    "count": 1.0
+   },
+   "ST12 point AC": {
+    "n": 1,
+    "th": "จุดแอร์: บล็อกฝัง 2×4 + หน้ากากปิด (ปริมาณอยู่ที่ EL_Box2x4 / EL_Plat…",
+    "count": 1.0
+   },
+   "ST12 point WH": {
+    "n": 1,
+    "th": "จุดต่อเครื่องทำน้ำอุ่น: บล็อกฝัง 2×4 + หน้ากากปิด (ปริมาณอยู่ที่ EL_B…",
+    "count": 1.0
+   },
+   "ST12 wire EW1.5": {
+    "n": 1,
+    "th": "สายไฟ THW 1×1.5 ตร.มม.",
+    "length": 426.897
+   },
+   "ST12 wire EW16": {
+    "n": 1,
+    "th": "สายไฟ THW 1×16 ตร.มม. (สายเมน)",
+    "length": 18.071
+   },
+   "ST12 wire EW2.5": {
+    "n": 1,
+    "th": "สายไฟ THW 1×2.5 ตร.มม.",
+    "length": 234.017
+   },
+   "ST12 wire EW4": {
+    "n": 1,
+    "th": "สายไฟ THW 1×4 ตร.มม.",
+    "length": 65.553
+   },
+   "ST12 wire EWG1.5": {
+    "n": 1,
+    "th": "สายดิน THW 1×1.5 ตร.มม. สีเขียว (วงจรแสงสว่าง — ยืนยันขนาดตาม วสท.)",
+    "length": 57.812
+   },
+   "ST12 wire EWG10": {
+    "n": 1,
+    "th": "สายต่อหลักดิน THW 1×10 ตร.มม. สีเขียว",
+    "length": 3.901
+   },
+   "ST12 wire EWG2.5": {
+    "n": 1,
+    "th": "สายดิน THW 1×2.5 ตร.มม. สีเขียว",
+    "length": 113.266
+   },
+   "ST12b conduit 1": {
+    "n": 2,
+    "th": "ท่อร้อยสายไฟ PVC สีเหลือง 1\" ยาว 4 ม.",
+    "length": 7.835
+   },
+   "ST12b conduit 1/2": {
+    "n": 12,
+    "th": "ท่อร้อยสายไฟ PVC สีเหลือง 1/2\" ยาว 4 ม.",
+    "length": 38.126
+   },
+   "ST12b conduit 3/4": {
+    "n": 36,
+    "th": "ท่อร้อยสายไฟ PVC สีเหลือง 3/4\" ยาว 4 ม.",
+    "length": 83.866
+   },
+   "ST12b flex EF": {
+    "n": 21,
+    "th": "ท่ออ่อนร้อยสายไฟ (ท่อลูกฟูก) 1/2\" ม้วน 50 ม. — จากกล่องพักถึงดวงโคม",
+    "length": 17.066
+   },
+   "ST12b piece EL9": {
+    "n": 1,
+    "th": "กล่องพักสายเหลี่ยม TOP 2×4 นิ้ว สีเหลือง (60159260) · กล่องพักสายเหลี…",
+    "count": 30.0
+   },
+   "ST13 (no element) PC2_Walls_in": {
+    "n": 1,
+    "th": "",
+    "area": 96.733
+   },
+   "ST13 (no element) PC2_Walls_out": {
+    "n": 1,
+    "th": "",
+    "area": 63.251
+   },
+   "ST14 piece AL1": {
+    "n": 3,
+    "th": "หน้าต่างบานเลื่อนอะลูมิเนียม 120 × 110 ซม. + มุ้ง สีดำ กระจกใส 5 มม."
+   },
+   "ST14 piece AL2": {
+    "n": 2,
+    "th": "หน้าต่างบานกระทุ้งอะลูมิเนียม 60 × 110 ซม. + มุ้ง สีดำ กระจกใส 5 มม."
+   },
+   "ST14 piece AL3": {
+    "n": 1,
+    "th": "หน้าต่างบานเลื่อนอะลูมิเนียม 120 × 90 ซม. + มุ้ง สีดำ กระจกใส 5 มม."
+   },
+   "ST14 piece AL4": {
+    "n": 1,
+    "th": "หน้าต่างบานเกล็ดอะลูมิเนียม 60 × 50 ซม. สีดำ กระจกฝ้า"
+   },
+   "ST14 piece AL5": {
+    "n": 1,
+    "th": "ประตูบานเลื่อนอะลูมิเนียม 4 บาน 260 × 205 ซม. (2 เลื่อน 2 ตาย) + มุ้ง…"
+   },
+   "ST14 piece DF1": {
+    "n": 3,
+    "th": "วงกบ WPC KASSA T1 80 × 200 ซม."
+   },
+   "ST14 piece DF2": {
+    "n": 1,
+    "th": "วงกบ WPC ECO DOOR TVWG-100 70 × 200 ซม."
+   },
+   "ST14 piece DH1": {
+    "n": 3,
+    "th": "มือจับก้านโยก YALE YLL-YK-ZN006"
+   },
+   "ST14 piece DH2": {
+    "n": 1,
+    "th": "ลูกบิดห้องน้ำ HAFELE 489.93.271"
+   },
+   "ST14 piece DH3": {
+    "n": 4,
+    "th": "บานพับ HAFELE 4 × 3 นิ้ว (แพ็ก 2 ตัว · นับเป็นแพ็ก)",
+    "count": 6.0
+   },
+   "ST14 piece DR1": {
+    "n": 3,
+    "th": "ประตู uPVC MASTERWOOD 80 × 200 ซม. (เจาะลูกบิด)"
+   },
+   "ST14 piece DR2": {
+    "n": 1,
+    "th": "ประตู uPVC ECO DOOR W2 70 × 200 ซม. (เจาะลูกบิด)"
+   },
+   "ST14 piece DS1": {
+    "n": 4,
+    "th": "กันชนประตูติดพื้น สแตนเลส (สมมติ: ยังไม่ได้เลือกรุ่น)",
+    "count": 4.0
+   },
+   "ST16 concrete pad": {
+    "n": 2,
+    "th": "ฐานคอนกรีตกลมรองถังน้ำ Ø1.10 หนา 0.10 ม. (สมมติ)",
+    "count": 2.0
+   },
+   "ST16 device aav": {
+    "n": 1,
+    "th": "วาล์วเติมอากาศ (AAV)",
+    "count": 2.0
+   },
+   "ST16 device cv": {
+    "n": 1,
+    "th": "เช็ควาล์ว",
+    "count": 3.0
+   },
+   "ST16 device fco": {
+    "n": 1,
+    "th": "ที่เปิดล้างท่อ FCO 4 นิ้ว",
+    "count": 1.0
+   },
+   "ST16 device fj": {
+    "n": 1,
+    "th": "ข้อต่ออ่อน 4 นิ้ว (ผ่านแนวคานคอดิน)",
+    "count": 1.0
+   },
+   "ST16 device gv": {
+    "n": 1,
+    "th": "ประตูน้ำ (gate valve) ทองเหลือง",
+    "count": 5.0
+   },
+   "ST16 device gvnc": {
+    "n": 1,
+    "th": "ประตูน้ำบายพาส (gate valve) ทองเหลือง ปิดไว้ปกติ",
+    "count": 1.0
+   },
+   "ST16 device meter": {
+    "n": 1,
+    "th": "มาตรวัดน้ำ (การประปา)",
+    "count": 1.0
+   },
+   "ST16 device ptrap": {
+    "n": 1,
+    "th": "P-trap",
+    "count": 2.0
+   },
+   "ST16 fitting CW_12_elbow": {
+    "n": 1,
+    "th": "ข้อโค้ง 90° 1/2 นิ้ว",
+    "count": 13.0
+   },
+   "ST16 fitting CW_12_tee": {
+    "n": 1,
+    "th": "ข้อต่อสามทาง 1/2 นิ้ว",
+    "count": 2.0
+   },
+   "ST16 fitting CW_1_elbow": {
+    "n": 1,
+    "th": "ข้อโค้ง 90° 1 นิ้ว",
+    "count": 7.0
+   },
+   "ST16 fitting CW_1x34_tee": {
+    "n": 1,
+    "th": "ข้อต่อสามทาง ลด 1 × 3/4 นิ้ว",
+    "count": 1.0
+   },
+   "ST16 fitting CW_34_elbow": {
+    "n": 1,
+    "th": "ข้อโค้ง 90° 3/4 นิ้ว",
+    "count": 9.0
+   },
+   "ST16 fitting CW_34_tee": {
+    "n": 1,
+    "th": "ข้อต่อสามทาง 3/4 นิ้ว",
+    "count": 1.0
+   },
+   "ST16 fitting CW_34x12_tee": {
+    "n": 1,
+    "th": "ข้อต่อสามทาง ลด 3/4 × 1/2 นิ้ว",
+    "count": 3.0
+   },
+   "ST16 fitting S_4_elbow": {
+    "n": 1,
+    "th": "ข้อโค้ง 90° 4 นิ้ว",
+    "count": 1.0
+   },
+   "ST16 fitting S_4_tee": {
+    "n": 1,
+    "th": "ข้อต่อสามทาง 4 นิ้ว",
+    "count": 1.0
+   },
+   "ST16 fitting W_2_elbow": {
+    "n": 1,
+    "th": "ข้อโค้ง 90° 2 นิ้ว",
+    "count": 10.0
+   },
+   "ST16 fitting W_2_elbow45": {
+    "n": 1,
+    "th": "ข้อโค้ง 45° 2 นิ้ว",
+    "count": 1.0
+   },
+   "ST16 fitting W_2_wye": {
+    "n": 1,
+    "th": "ข้อต่อสามทาง Y (45°) 2 นิ้ว",
+    "count": 1.0
+   },
+   "ST16 manhole mh": {
+    "n": 2,
+    "th": "บ่อพักน้ำทิ้ง คอนกรีตหล่อในที่ ภายใน 0.40 × 0.40 ม.",
+    "count": 2.0
+   },
+   "ST16 pipe AC_8": {
+    "n": 1,
+    "th": "ท่อซีเมนต์ใยหิน ขนาด 8 นิ้ว"
+   },
+   "ST16 pipe CW_1": {
+    "n": 1,
+    "th": "ท่อ PVC ชั้น 13.5 (น้ำดี) ขนาด 1 นิ้ว"
+   },
+   "ST16 pipe CW_12": {
+    "n": 1,
+    "th": "ท่อ PVC ชั้น 13.5 (น้ำดี) ขนาด 1/2 นิ้ว"
+   },
+   "ST16 pipe CW_34": {
+    "n": 1,
+    "th": "ท่อ PVC ชั้น 13.5 (น้ำดี) ขนาด 3/4 นิ้ว"
+   },
+   "ST16 pipe S_4": {
+    "n": 1,
+    "th": "ท่อ PVC ชั้น 8.5 (โสโครก) ขนาด 4 นิ้ว"
+   },
+   "ST16 pipe V_2": {
+    "n": 1,
+    "th": "ท่อ PVC ชั้น 8.5 (อากาศ) ขนาด 2 นิ้ว"
+   },
+   "ST16 pipe W_2": {
+    "n": 1,
+    "th": "ท่อ PVC ชั้น 8.5 (น้ำทิ้ง) ขนาด 2 นิ้ว"
+   },
+   "ST16 pump pump": {
+    "n": 1,
+    "th": "ปั๊มน้ำอัตโนมัติแรงดันคงที่ HITACHI WM-P200XX2 200 W",
+    "count": 1.0
+   },
+   "ST16 tank grease": {
+    "n": 1,
+    "th": "ถังดักไขมันฝังดิน DOS GT-05 560 × 370 × 390 มม.",
+    "count": 1.0
+   },
+   "ST16 tank septic": {
+    "n": 1,
+    "th": "ถังบำบัดน้ำเสียสำเร็จรูป PP EC-07 1000 ลิตร/วัน Ø1.00 × 1.50 ม. (สมมต…",
+    "count": 1.0
+   },
+   "ST16 tank water": {
+    "n": 1,
+    "th": "ถังเก็บน้ำบนดิน DOS 1,000 ลิตร Ø0.94 × 1.70 ม.",
+    "count": 1.0
+   },
+   "ST17 counter kitchen": {
+    "n": 1,
+    "th": "เคาน์เตอร์ครัว ค.ส.ล. หนา 10 ซม. ขาก่ออิฐ ยาว 2.08 ลึก 0.60 สูง 0.85 …",
+    "count": 4.0
+   },
+   "ST17 counter kitchen_leg": {
+    "n": 1,
+    "th": "ขาเคาน์เตอร์ครัว ก่ออิฐฉาบ",
+    "count": 3.0
+   },
+   "ST17 fixture basin": {
+    "n": 1,
+    "th": "อ่างล้างหน้าแบบวางบนเคาน์เตอร์ 45 × 35 ซม. (สมมติรุ่น)",
+    "count": 1.0
+   },
+   "ST17 fixture counter": {
+    "n": 1,
+    "th": "เคาน์เตอร์ห้องน้ำ ค.ส.ล. หนา 10 ซม. 70 × 50 ซม. ยื่นจากผนัง",
+    "count": 1.0
+   },
+   "ST17 fixture faucet": {
+    "n": 1,
+    "th": "ก๊อกอ่างล้างหน้าแบบสูง (สมมติรุ่น)",
+    "count": 1.0
+   },
+   "ST17 fixture grate": {
+    "n": 1,
+    "th": "ตะแกรงกันกลิ่น KAWA EASY DRAIN-100 100 × 100 มม.",
+    "count": 1.0
+   },
+   "ST17 fixture kfaucet": {
+    "n": 1,
+    "th": "ก๊อกซิงก์ (สมมติรุ่น)",
+    "count": 1.0
+   },
+   "ST17 fixture kstop": {
+    "n": 1,
+    "th": "สต๊อปวาล์ว 1/2 นิ้ว ซิงก์",
+    "count": 1.0
+   },
+   "ST17 fixture mirror": {
+    "n": 1,
+    "th": "กระจกเงามีกรอบ 60 × 90 ซม. (สมมติรุ่น)",
+    "count": 1.0
+   },
+   "ST17 fixture shower": {
+    "n": 1,
+    "th": "ฝักบัวสายอ่อนที่มากับเครื่องทำน้ำอุ่น STIEBEL ELTRON DE 35",
+    "count": 2.0
+   },
+   "ST17 fixture shvalve": {
+    "n": 1,
+    "th": "สต๊อปวาล์ว 1/2 นิ้ว จ่ายเครื่องทำน้ำอุ่น (วาล์วฝักบัว)",
+    "count": 1.0
+   },
+   "ST17 fixture sink": {
+    "n": 1,
+    "th": "ซิงก์ฝังเคาน์เตอร์ 1 หลุม 80 × 45 ซม. (สมมติรุ่น)",
+    "count": 1.0
+   },
+   "ST17 fixture spray": {
+    "n": 1,
+    "th": "ชุดสายฉีดชำระ COTTO CT9914SA",
+    "count": 1.0
+   },
+   "ST17 fixture stop": {
+    "n": 1,
+    "th": "สต๊อปวาล์ว 1/2 นิ้ว",
+    "count": 3.0
+   },
+   "ST17 fixture wc": {
+    "n": 1,
+    "th": "ชักโครก 2 ชิ้น COTTO C13440 375 × 780 × 785 มม. rough-in 305 มม.",
+    "count": 2.0
+   }
+  },
+  "openings": [
+   "UN_D1_PORCH_Frame",
+   "UN_D2_BED1_Frame",
+   "UN_D2_BED2_Frame",
+   "UN_D2_KIT_Frame",
+   "UN_D3_B1_Frame",
+   "UN_W1_BED1_REAR_Frame",
+   "UN_W1_BED2_FRONT_Frame",
+   "UN_W1_LIV_Frame",
+   "UN_W2_BED1_SIDE_Frame",
+   "UN_W2_BED2_SIDE_Frame",
+   "UN_W3_KIT_Frame",
+   "UN_W4_B1_Frame"
+  ]
+ },
+ "coverage": "pieces with a product (th): 207 · counted by rows 207 · excluded with a reason 0 · uncovered 0\n✓ every piece and material is counted",
+ "totals": {
+  "total": 28018.49,
+  "subtotal": 22770.0,
+  "work": [
+   4290.0,
+   2090.0,
+   550.0,
+   4400.0,
+   3410.0,
+   2310.0,
+   5720.0
+  ],
+  "amount": [
+   5278.85,
+   2571.75,
+   676.78,
+   5414.2,
+   4196.01,
+   2842.46,
+   7038.44
+  ]
+ }
+}

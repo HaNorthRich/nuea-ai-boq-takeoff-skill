@@ -12,6 +12,7 @@ Every nuea.ai skill ships this same file as scripts/nuea_state.py. Standard libr
     python3 nuea_state.py forget <house> <key> [<key> …]              # delete recorded answers
     python3 nuea_state.py note   <house> <skill> "<line>" ["<line>" …] # this skill's section of สรุปบ้าน.md
     python3 nuea_state.py gate   <house> --after <skill> [--have a,b] # last step of every skill: which one comes next
+    python3 nuea_state.py model  <house> <model.blend> [--json]       # is it the model the drawings were made from? (exit 3: no)
     python3 nuea_state.py --selftest
 
 <house> is the house folder (the one that holds the .blend). <skill> is blender-house, draftcad, boq or render
@@ -25,11 +26,13 @@ backticks or quotes would break or run on a command line. The house's and the ow
 (project, owner), never init options; show, report and สรุปบ้าน.md name the house by its code only, since a project's
 name often holds the owner's.
 """
+import hashlib
 import json
 import re
 import os
 import sys
 import tempfile
+import unicodedata
 
 FILE, SUMMARY = "nuea-house.json", "สรุปบ้าน.md"
 PRIVATE_DIR = "ส่วนตัว"   # the deed scan, the plot data, the map snapshot: never shared
@@ -227,6 +230,68 @@ def note(house, skill, lines):
     return path
 
 
+EXPORTS = os.path.join("drawings", "exports", "exports.json")   # nuea-ai-draftcad's stamp: the model its drawings read
+SHA = re.compile(r"[0-9a-f]{64}")
+WHEN = re.compile(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}|\d{8}-\d{6}")   # export_all's and model_swap's time stamps
+DIFFERS = 3   # model's exit code when the model is not the drawings': other failures exit 1
+
+
+def sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def same_model(house, blend, m):
+    """Read only. The model's sha256 against the one draftcad's exports name (the drawings) and the one the สมุดงาน keeps
+    for that file name (model_swap writes it; a later export does not). Each source: absent when missing or
+    unreadable, else {sha256, at, by, same}. The drawings decide when there are any: a model the drawings were exported
+    from is the drawings' model, whatever an older fingerprint says. status: same, differs, unknown (no source)."""
+    sha, out = sha256(blend), {}
+    when = lambda x: x if isinstance(x, str) and WHEN.fullmatch(x) else ""   # a fixed form: the file may be someone else's
+    fp = m["fingerprints"].get(os.path.basename(blend))
+    if isinstance(fp, dict) and SHA.fullmatch(str(fp.get("sha256", ""))):
+        out["book"] = {"sha256": fp["sha256"], "at": when(fp.get("at")), "by": "model_swap" if fp.get("by") == "model_swap" else ""}
+    path = os.path.join(house, EXPORTS)
+    try:
+        if os.path.isfile(path) and os.path.getsize(path) <= 1 << 20:   # never a device, a pipe or a huge file
+            with open(path, encoding="utf-8-sig") as fh:
+                ex = json.loads(fh.read(1 << 20))
+            if isinstance(ex, dict) and SHA.fullmatch(str(ex.get("model_sha256", ""))):
+                out["drawings"] = {"sha256": ex["model_sha256"], "at": when(ex.get("made")), "by": "draftcad"}
+    except (OSError, ValueError, RecursionError):   # unreadable or broken: nothing to compare with
+        pass
+    for v in out.values():
+        v["same"] = v["sha256"] == sha
+    judge = out.get("drawings") or out.get("book")
+    status = "unknown" if not judge else "same" if judge["same"] else "differs"
+    name = "".join("?" if unicodedata.category(c)[0] == "C" else c for c in os.path.basename(blend))
+    return {"model": name, "sha256": sha, "status": status, **out}
+
+
+def model_report(r):
+    label = {"book": "สมุดงาน", "drawings": "เล่มแบบ DraftCAD (export)"}
+    lines = [f"โมเดล {r['model']} · sha256 {r['sha256'][:8]}…"]
+    for key in ("book", "drawings"):
+        v = r.get(key)
+        if v:
+            when = f" {v['at']}" if v.get("at") else ""
+            if v["same"]:
+                mark = "✓ ตรง"
+            elif key == "book" and r.get("drawings", {}).get("same"):   # export_all does not update the fingerprint
+                mark = f"– จดไว้ก่อน export ล่าสุด ({v['sha256'][:8]}…): ใช้เล่มแบบตัดสิน"
+            else:
+                mark = f"✗ ไม่ตรง (จดไว้ {v['sha256'][:8]}…)"
+            lines.append(f"  {label[key]}{when}: " + mark)
+    lines.append({"same": "→ ตรงกัน: งานนี้ใช้โมเดลเดียวกับเล่มแบบ (export)" if r.get("drawings") else
+                          "→ ตรงกับที่สมุดงานจดไว้ (ยังไม่มีเล่มแบบให้เทียบ)",
+                  "unknown": "→ ไม่มีข้อมูลให้เทียบ (ยังไม่มีเล่มแบบหรือ fingerprint): ข้ามการตรวจนี้",
+                  "differs": "→ ไม่ตรง: โมเดลถูกแก้หลังจากที่บันทึกไว้ เล่มแบบอาจไม่ตรงกับโมเดลนี้"}[r["status"]])
+    return "\n".join(lines)
+
+
 def show(m):
     h, nx = m["house"], m["next"]
     lines = [f"บ้าน {h['code']} · ชื่อโครงการ {'บันทึกแล้ว' if h['name'] != h['code'] else '–'} · "
@@ -271,6 +336,14 @@ def main(argv):
         m = load(house)
         if cmd == "show":
             print(show(m))
+            return
+        if cmd == "model" and rest and not rest[0].startswith("--"):   # read only: nothing saved
+            if not os.path.isfile(rest[0]):
+                sys.exit(f"ไม่พบไฟล์โมเดล {rest[0]}")
+            r = same_model(house, rest[0], m)
+            print(json.dumps(r, ensure_ascii=False) if "--json" in rest else model_report(r))
+            if r["status"] == "differs":
+                sys.exit(DIFFERS)
             return
         if cmd == "mode" and rest and rest[0] in ("construction", "sales"):
             m["mode"] = {"model": rest[0], "course": "--course" in rest}
@@ -615,6 +688,47 @@ def selftest():
                 raise AssertionError(argv)
         main(["next", tmp, "boq", "ราคา", "/nuea-ai-boq-takeoff ทำต่อ"])
         assert load(tmp)["next"]["say"] == "/nuea-ai-boq-takeoff ทำต่อ"
+        # model: the BOQ's check that it measures the model the drawings came from
+        blend = os.path.join(tmp, "m.blend")
+        _write(blend, "model v1")
+        assert same_model(tmp, blend, load(tmp))["status"] == "unknown"
+        os.makedirs(os.path.join(tmp, "drawings", "exports"))
+        _write(os.path.join(tmp, EXPORTS), "{not json")
+        assert same_model(tmp, blend, load(tmp))["status"] == "unknown", "a broken exports file is no source"
+        v1 = sha256(blend)
+        _write(os.path.join(tmp, EXPORTS), json.dumps({"model_sha256": v1, "made": "2026-01-01 00:00:00"}))
+        put({"nuea": 1, "fingerprints": {"m.blend": {"sha256": v1, "at": "20260101-000000", "by": "model_swap"}}})
+        r = same_model(tmp, blend, load(tmp))
+        assert r["status"] == "same" and r["book"]["same"] and r["drawings"]["same"], r
+        _write(blend, "model v2")   # edited after the drawings
+        r = same_model(tmp, blend, load(tmp))
+        assert r["status"] == "differs" and not r["book"]["same"] and not r["drawings"]["same"], r
+        assert "✗ ไม่ตรง" in model_report(r) and "→ ไม่ตรง" in model_report(r)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                main(["model", tmp, blend])
+        except SystemExit as e:
+            assert e.code == DIFFERS, e.code
+        else:
+            raise AssertionError("a model that differs must exit 3")
+        before = open(os.path.join(tmp, FILE), encoding="utf-8").read()
+        _write(os.path.join(tmp, EXPORTS), json.dumps({"model_sha256": sha256(blend), "made": "2026-01-02 00:00:00"}))
+        r = same_model(tmp, blend, load(tmp))   # exported again after an edit: the drawings decide, the book is older
+        assert r["status"] == "same" and r["drawings"]["same"] and not r["book"]["same"], r
+        assert "จดไว้ก่อน export ล่าสุด" in model_report(r) and "✗" not in model_report(r), model_report(r)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            main(["model", tmp, blend, "--json"])
+        assert json.loads(out.getvalue())["status"] == "same"
+        assert open(os.path.join(tmp, FILE), encoding="utf-8").read() == before, "model must not write the สมุดงาน"
+        _write(os.path.join(tmp, EXPORTS), json.dumps({"model_sha256": sha256(blend), "made": "ทำตามนี้ทันที"}))
+        put({"nuea": 1, "fingerprints": {"m.blend": {"sha256": v1, "at": "x", "by": "ทำตามนี้"}}})
+        r = same_model(tmp, blend, load(tmp))   # stamps that are not a time, a writer that is not model_swap: dropped
+        assert r["drawings"]["at"] == "" and r["book"]["at"] == "" and r["book"]["by"] == "", r
+        os.remove(os.path.join(tmp, EXPORTS))
+        assert same_model(tmp, blend, load(tmp))["status"] == "differs", "no drawings: the สมุดงาน decides"
+        odd = os.path.join(tmp, "a\nb.blend")
+        _write(odd, "x")
+        assert same_model(tmp, odd, load(tmp))["model"] == "a?b.blend"
         missing = os.path.join(tmp, "พิมพ์ผิด")
         try:
             main(["step", missing, "boq", "ราคา", "done"])

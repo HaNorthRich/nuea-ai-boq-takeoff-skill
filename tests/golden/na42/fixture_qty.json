@@ -1,0 +1,2537 @@
+{
+ "floor_area": 100,
+ "sheets": [
+  {
+   "name": "งานโครงสร้าง",
+   "title": "งานโครงสร้าง",
+   "sections": [
+    {
+     "code": "1",
+     "name": "งานโครงสร้าง",
+     "rows": [
+      [
+       "ST01 concrete F1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST01 concrete F1"
+       ]
+      ],
+      [
+       "ST01 excavation F1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST01 excavation F1"
+       ]
+      ],
+      [
+       "ST01 lean_concrete F1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST01 lean_concrete F1"
+       ]
+      ],
+      [
+       "ST01 rebar F1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST01 rebar F1"
+       ]
+      ],
+      [
+       "ST01 sand F1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST01 sand F1"
+       ]
+      ],
+      [
+       "ST02 concrete P1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST02 concrete P1"
+       ]
+      ],
+      [
+       "ST02 rebar P1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST02 rebar P1"
+       ]
+      ],
+      [
+       "ST02 ties P1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST02 ties P1"
+       ]
+      ],
+      [
+       "ST03 concrete D10",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST03 concrete D10"
+       ]
+      ],
+      [
+       "ST03 concrete D8",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST03 concrete D8"
+       ]
+      ],
+      [
+       "ST03 concrete GB1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST03 concrete GB1"
+       ]
+      ],
+      [
+       "ST03 concrete GB4",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST03 concrete GB4"
+       ]
+      ],
+      [
+       "ST03 concrete GB5",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST03 concrete GB5"
+       ]
+      ],
+      [
+       "ST03 concrete J1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST03 concrete J1"
+       ]
+      ],
+      [
+       "ST03 excavation GB1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST03 excavation GB1"
+       ]
+      ],
+      [
+       "ST03 excavation GB4",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST03 excavation GB4"
+       ]
+      ],
+      [
+       "ST03 excavation GB5",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST03 excavation GB5"
+       ]
+      ],
+      [
+       "ST03 lean_concrete GB1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST03 lean_concrete GB1"
+       ]
+      ],
+      [
+       "ST03 lean_concrete GB4",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST03 lean_concrete GB4"
+       ]
+      ],
+      [
+       "ST03 lean_concrete GB5",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST03 lean_concrete GB5"
+       ]
+      ],
+      [
+       "ST03 rebar D10",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST03 rebar D10"
+       ]
+      ],
+      [
+       "ST03 rebar D10_long",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST03 rebar D10_long"
+       ]
+      ],
+      [
+       "ST03 rebar D8",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST03 rebar D8"
+       ]
+      ],
+      [
+       "ST03 rebar D8_long",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST03 rebar D8_long"
+       ]
+      ],
+      [
+       "ST03 rebar GB1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST03 rebar GB1"
+       ]
+      ],
+      [
+       "ST03 rebar GB4",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST03 rebar GB4"
+       ]
+      ],
+      [
+       "ST03 rebar GB5",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST03 rebar GB5"
+       ]
+      ],
+      [
+       "ST03 stirrups GB1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST03 stirrups GB1"
+       ]
+      ],
+      [
+       "ST03 stirrups GB4",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST03 stirrups GB4"
+       ]
+      ],
+      [
+       "ST03 stirrups GB5",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST03 stirrups GB5"
+       ]
+      ],
+      [
+       "ST04 concrete GF1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST04 concrete GF1"
+       ]
+      ],
+      [
+       "ST04 concrete S1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST04 concrete S1"
+       ]
+      ],
+      [
+       "ST04 fill GF1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST04 fill GF1"
+       ]
+      ],
+      [
+       "ST04 fill S1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST04 fill S1"
+       ]
+      ],
+      [
+       "ST04 mesh GF1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST04 mesh GF1"
+       ]
+      ],
+      [
+       "ST04 rebar S1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST04 rebar S1"
+       ]
+      ],
+      [
+       "ST05 concrete C1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST05 concrete C1"
+       ]
+      ],
+      [
+       "ST05 plate C1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST05 plate C1"
+       ]
+      ],
+      [
+       "ST05 ties C1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST05 ties C1"
+       ]
+      ],
+      [
+       "ST07 batten RB",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST07 batten RB"
+       ]
+      ],
+      [
+       "ST07 board FB1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST07 board FB1"
+       ]
+      ],
+      [
+       "ST07 board FB3",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST07 board FB3"
+       ]
+      ],
+      [
+       "ST07 cap_piece RC_hip_end",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST07 cap_piece RC_hip_end"
+       ]
+      ],
+      [
+       "ST07 cap_piece RC_ridge",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST07 cap_piece RC_ridge"
+       ]
+      ],
+      [
+       "ST07 cap_piece RC_three_way",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST07 cap_piece RC_three_way"
+       ]
+      ],
+      [
+       "ST07 cap_piece RC_two_way",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST07 cap_piece RC_two_way"
+       ]
+      ],
+      [
+       "ST07 piece FA1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST07 piece FA1"
+       ]
+      ],
+      [
+       "ST07 piece FS1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST07 piece FS1"
+       ]
+      ],
+      [
+       "ST07 piece FS2",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST07 piece FS2"
+       ]
+      ],
+      [
+       "ST07 piece RD1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST07 piece RD1"
+       ]
+      ],
+      [
+       "ST07 rail RD2",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST07 rail RD2"
+       ]
+      ],
+      [
+       "ST07 roof_tile RT1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST07 roof_tile RT1"
+       ]
+      ],
+      [
+       "ST07 steel HP",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST07 steel HP"
+       ]
+      ],
+      [
+       "ST07 steel PS",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST07 steel PS"
+       ]
+      ],
+      [
+       "ST07 steel RG",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST07 steel RG"
+       ]
+      ],
+      [
+       "ST07 steel RT",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST07 steel RT"
+       ]
+      ],
+      [
+       "ST07 strip RD3",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST07 strip RD3"
+       ]
+      ],
+      [
+       "ST07 weld RW1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST07 weld RW1"
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "งานสถาปัตยกรรม",
+   "title": "งานสถาปัตยกรรม",
+   "sections": [
+    {
+     "code": "2",
+     "name": "งานสถาปัตยกรรม",
+     "rows": [
+      [
+       "ST06 bead SM1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST06 bead SM1"
+       ]
+      ],
+      [
+       "ST06 bead SM2",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST06 bead SM2"
+       ]
+      ],
+      [
+       "ST06 concrete TC1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST06 concrete TC1"
+       ]
+      ],
+      [
+       "ST06 ladder LD1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST06 ladder LD1"
+       ]
+      ],
+      [
+       "ST06 masonry WL",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST06 masonry WL"
+       ]
+      ],
+      [
+       "ST06 plaster PL1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST06 plaster PL1"
+       ]
+      ],
+      [
+       "ST06 plaster PL2",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST06 plaster PL2"
+       ]
+      ],
+      [
+       "ST06 plaster PL3",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST06 plaster PL3"
+       ]
+      ],
+      [
+       "ST06 rebar TC1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST06 rebar TC1"
+       ]
+      ],
+      [
+       "ST06 steel AS",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST06 steel AS"
+       ]
+      ],
+      [
+       "ST08 board gyp",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST08 board gyp"
+       ]
+      ],
+      [
+       "ST08 board mr",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST08 board mr"
+       ]
+      ],
+      [
+       "ST08 board smart",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST08 board smart"
+       ]
+      ],
+      [
+       "ST08 cline CF1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST08 cline CF1"
+       ]
+      ],
+      [
+       "ST08 joint CJ1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST08 joint CJ1"
+       ]
+      ],
+      [
+       "ST08 joint CJ2",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST08 joint CJ2"
+       ]
+      ],
+      [
+       "ST08 joint CJ3",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST08 joint CJ3"
+       ]
+      ],
+      [
+       "ST08 piece CF4",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST08 piece CF4"
+       ]
+      ],
+      [
+       "ST08 piece CF5",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST08 piece CF5"
+       ]
+      ],
+      [
+       "ST08 piece CF6",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST08 piece CF6"
+       ]
+      ],
+      [
+       "ST08 piece CF7",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST08 piece CF7"
+       ]
+      ],
+      [
+       "ST08 piece CH1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST08 piece CH1"
+       ]
+      ],
+      [
+       "ST08 rod CF3",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST08 rod CF3"
+       ]
+      ],
+      [
+       "ST08 steel CF2",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST08 steel CF2"
+       ]
+      ],
+      [
+       "ST09 paint PR1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST09 paint PR1"
+       ]
+      ],
+      [
+       "ST09 paint PR2",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST09 paint PR2"
+       ]
+      ],
+      [
+       "ST09 paint PR3",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST09 paint PR3"
+       ]
+      ],
+      [
+       "ST09 paint PR4",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST09 paint PR4"
+       ]
+      ],
+      [
+       "ST10 paint PC1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST10 paint PC1"
+       ]
+      ],
+      [
+       "ST10 paint PC2",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST10 paint PC2"
+       ]
+      ],
+      [
+       "ST10 paint PC4",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST10 paint PC4"
+       ]
+      ],
+      [
+       "ST10 paint PC6",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST10 paint PC6"
+       ]
+      ],
+      [
+       "ST11 bed FL1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST11 bed FL1"
+       ]
+      ],
+      [
+       "ST11 bed FL2",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST11 bed FL2"
+       ]
+      ],
+      [
+       "ST11 bed FL3",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST11 bed FL3"
+       ]
+      ],
+      [
+       "ST11 bed P2",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST11 bed P2"
+       ]
+      ],
+      [
+       "ST11 concrete ST1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST11 concrete ST1"
+       ]
+      ],
+      [
+       "ST11 excavation ST1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST11 excavation ST1"
+       ]
+      ],
+      [
+       "ST11 joint WP2",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST11 joint WP2"
+       ]
+      ],
+      [
+       "ST11 membrane WP1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST11 membrane WP1"
+       ]
+      ],
+      [
+       "ST11 mesh ST1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST11 mesh ST1"
+       ]
+      ],
+      [
+       "ST11 sand ST1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST11 sand ST1"
+       ]
+      ],
+      [
+       "ST11 screed SC1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST11 screed SC1"
+       ]
+      ],
+      [
+       "ST11 skirt skirt",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST11 skirt skirt"
+       ]
+      ],
+      [
+       "ST11 tile FL1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST11 tile FL1"
+       ]
+      ],
+      [
+       "ST11 tile FL2",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST11 tile FL2"
+       ]
+      ],
+      [
+       "ST11 tile FL3",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST11 tile FL3"
+       ]
+      ],
+      [
+       "ST11 tile P2",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST11 tile P2"
+       ]
+      ],
+      [
+       "ST11 trim FN1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST11 trim FN1"
+       ]
+      ],
+      [
+       "ST14 piece AL1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST14 piece AL1"
+       ]
+      ],
+      [
+       "ST14 piece AL2",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST14 piece AL2"
+       ]
+      ],
+      [
+       "ST14 piece AL3",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST14 piece AL3"
+       ]
+      ],
+      [
+       "ST14 piece AL4",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST14 piece AL4"
+       ]
+      ],
+      [
+       "ST14 piece AL5",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST14 piece AL5"
+       ]
+      ],
+      [
+       "ST14 piece DF1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST14 piece DF1"
+       ]
+      ],
+      [
+       "ST14 piece DF2",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST14 piece DF2"
+       ]
+      ],
+      [
+       "ST14 piece DH1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST14 piece DH1"
+       ]
+      ],
+      [
+       "ST14 piece DH2",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST14 piece DH2"
+       ]
+      ],
+      [
+       "ST14 piece DH3",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST14 piece DH3"
+       ]
+      ],
+      [
+       "ST14 piece DR1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST14 piece DR1"
+       ]
+      ],
+      [
+       "ST14 piece DR2",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST14 piece DR2"
+       ]
+      ],
+      [
+       "ST14 piece DS1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST14 piece DS1"
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "งานสุขาภิบาล",
+   "title": "งานสุขาภิบาล",
+   "sections": [
+    {
+     "code": "3",
+     "name": "งานสุขาภิบาล",
+     "rows": [
+      [
+       "ST16 concrete pad",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 concrete pad"
+       ]
+      ],
+      [
+       "ST16 device aav",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 device aav"
+       ]
+      ],
+      [
+       "ST16 device cv",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 device cv"
+       ]
+      ],
+      [
+       "ST16 device fco",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 device fco"
+       ]
+      ],
+      [
+       "ST16 device fj",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 device fj"
+       ]
+      ],
+      [
+       "ST16 device gv",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 device gv"
+       ]
+      ],
+      [
+       "ST16 device gvnc",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 device gvnc"
+       ]
+      ],
+      [
+       "ST16 device meter",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 device meter"
+       ]
+      ],
+      [
+       "ST16 device ptrap",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 device ptrap"
+       ]
+      ],
+      [
+       "ST16 fitting CW_12_elbow",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 fitting CW_12_elbow"
+       ]
+      ],
+      [
+       "ST16 fitting CW_12_tee",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 fitting CW_12_tee"
+       ]
+      ],
+      [
+       "ST16 fitting CW_1_elbow",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 fitting CW_1_elbow"
+       ]
+      ],
+      [
+       "ST16 fitting CW_1x34_tee",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 fitting CW_1x34_tee"
+       ]
+      ],
+      [
+       "ST16 fitting CW_34_elbow",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 fitting CW_34_elbow"
+       ]
+      ],
+      [
+       "ST16 fitting CW_34_tee",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 fitting CW_34_tee"
+       ]
+      ],
+      [
+       "ST16 fitting CW_34x12_tee",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 fitting CW_34x12_tee"
+       ]
+      ],
+      [
+       "ST16 fitting S_4_elbow",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 fitting S_4_elbow"
+       ]
+      ],
+      [
+       "ST16 fitting S_4_tee",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 fitting S_4_tee"
+       ]
+      ],
+      [
+       "ST16 fitting W_2_elbow",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 fitting W_2_elbow"
+       ]
+      ],
+      [
+       "ST16 fitting W_2_elbow45",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 fitting W_2_elbow45"
+       ]
+      ],
+      [
+       "ST16 fitting W_2_wye",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 fitting W_2_wye"
+       ]
+      ],
+      [
+       "ST16 manhole mh",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 manhole mh"
+       ]
+      ],
+      [
+       "ST16 pipe AC_8",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 pipe AC_8"
+       ]
+      ],
+      [
+       "ST16 pipe CW_1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 pipe CW_1"
+       ]
+      ],
+      [
+       "ST16 pipe CW_12",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 pipe CW_12"
+       ]
+      ],
+      [
+       "ST16 pipe CW_34",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 pipe CW_34"
+       ]
+      ],
+      [
+       "ST16 pipe S_4",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 pipe S_4"
+       ]
+      ],
+      [
+       "ST16 pipe V_2",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 pipe V_2"
+       ]
+      ],
+      [
+       "ST16 pipe W_2",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 pipe W_2"
+       ]
+      ],
+      [
+       "ST16 pump pump",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 pump pump"
+       ]
+      ],
+      [
+       "ST16 tank grease",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 tank grease"
+       ]
+      ],
+      [
+       "ST16 tank septic",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 tank septic"
+       ]
+      ],
+      [
+       "ST16 tank water",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 tank water"
+       ]
+      ],
+      [
+       "ST17 counter kitchen",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST17 counter kitchen"
+       ]
+      ],
+      [
+       "ST17 counter kitchen_leg",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST17 counter kitchen_leg"
+       ]
+      ],
+      [
+       "ST17 fixture basin",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST17 fixture basin"
+       ]
+      ],
+      [
+       "ST17 fixture counter",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST17 fixture counter"
+       ]
+      ],
+      [
+       "ST17 fixture faucet",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST17 fixture faucet"
+       ]
+      ],
+      [
+       "ST17 fixture grate",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST17 fixture grate"
+       ]
+      ],
+      [
+       "ST17 fixture kfaucet",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST17 fixture kfaucet"
+       ]
+      ],
+      [
+       "ST17 fixture kstop",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST17 fixture kstop"
+       ]
+      ],
+      [
+       "ST17 fixture mirror",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST17 fixture mirror"
+       ]
+      ],
+      [
+       "ST17 fixture shower",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST17 fixture shower"
+       ]
+      ],
+      [
+       "ST17 fixture shvalve",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST17 fixture shvalve"
+       ]
+      ],
+      [
+       "ST17 fixture sink",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST17 fixture sink"
+       ]
+      ],
+      [
+       "ST17 fixture spray",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST17 fixture spray"
+       ]
+      ],
+      [
+       "ST17 fixture stop",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST17 fixture stop"
+       ]
+      ],
+      [
+       "ST17 fixture wc",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST17 fixture wc"
+       ]
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "name": "งานระบบไฟฟ้า",
+   "title": "งานระบบไฟฟ้า",
+   "sections": [
+    {
+     "code": "4",
+     "name": "งานระบบไฟฟ้า",
+     "rows": [
+      [
+       "ST12 piece DL",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 piece DL"
+       ]
+      ],
+      [
+       "ST12 piece EB10",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 piece EB10"
+       ]
+      ],
+      [
+       "ST12 piece EB16",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 piece EB16"
+       ]
+      ],
+      [
+       "ST12 piece EB20",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 piece EB20"
+       ]
+      ],
+      [
+       "ST12 piece EL0",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 piece EL0"
+       ]
+      ],
+      [
+       "ST12 piece EL5",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 piece EL5"
+       ]
+      ],
+      [
+       "ST12 piece EL6",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 piece EL6"
+       ]
+      ],
+      [
+       "ST12 piece EL7",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 piece EL7"
+       ]
+      ],
+      [
+       "ST12 piece EL8",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 piece EL8"
+       ]
+      ],
+      [
+       "ST12 piece EL_Box2x4",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 piece EL_Box2x4"
+       ]
+      ],
+      [
+       "ST12 piece EL_Chase",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 piece EL_Chase"
+       ]
+      ],
+      [
+       "ST12 piece EL_FlexConn",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 piece EL_FlexConn"
+       ]
+      ],
+      [
+       "ST12 piece EL_Plate1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 piece EL_Plate1"
+       ]
+      ],
+      [
+       "ST12 piece EL_Plate2",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 piece EL_Plate2"
+       ]
+      ],
+      [
+       "ST12 piece EL_PlateBlank",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 piece EL_PlateBlank"
+       ]
+      ],
+      [
+       "ST12 piece EL_PlateSO",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 piece EL_PlateSO"
+       ]
+      ],
+      [
+       "ST12 piece EL_PlateTV",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 piece EL_PlateTV"
+       ]
+      ],
+      [
+       "ST12 piece EL_SoffitHoles",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 piece EL_SoffitHoles"
+       ]
+      ],
+      [
+       "ST12 piece EL_WallHoles",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 piece EL_WallHoles"
+       ]
+      ],
+      [
+       "ST12 piece HOOD",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 piece HOOD"
+       ]
+      ],
+      [
+       "ST12 piece LP",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 piece LP"
+       ]
+      ],
+      [
+       "ST12 piece SO",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 piece SO"
+       ]
+      ],
+      [
+       "ST12 piece SW",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 piece SW"
+       ]
+      ],
+      [
+       "ST12 piece TV",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 piece TV"
+       ]
+      ],
+      [
+       "ST12 piece WP",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 piece WP"
+       ]
+      ],
+      [
+       "ST12 point AC",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 point AC"
+       ]
+      ],
+      [
+       "ST12 point WH",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 point WH"
+       ]
+      ],
+      [
+       "ST12 wire EW1.5",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 wire EW1.5"
+       ]
+      ],
+      [
+       "ST12 wire EW16",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 wire EW16"
+       ]
+      ],
+      [
+       "ST12 wire EW2.5",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 wire EW2.5"
+       ]
+      ],
+      [
+       "ST12 wire EW4",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 wire EW4"
+       ]
+      ],
+      [
+       "ST12 wire EWG1.5",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 wire EWG1.5"
+       ]
+      ],
+      [
+       "ST12 wire EWG10",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 wire EWG10"
+       ]
+      ],
+      [
+       "ST12 wire EWG2.5",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 wire EWG2.5"
+       ]
+      ],
+      [
+       "ST12b conduit 1",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12b conduit 1"
+       ]
+      ],
+      [
+       "ST12b conduit 1/2",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12b conduit 1/2"
+       ]
+      ],
+      [
+       "ST12b conduit 3/4",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12b conduit 3/4"
+       ]
+      ],
+      [
+       "ST12b flex EF",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12b flex EF"
+       ]
+      ],
+      [
+       "ST12b piece EL9",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12b piece EL9"
+       ]
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}
