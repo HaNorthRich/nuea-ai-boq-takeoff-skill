@@ -862,7 +862,7 @@
        ]
       ],
       [
-       "ST08 board smart",
+       "ST08 board smart CL_EAVE_Board",
        1,
        "หน่วย",
        100,
@@ -870,7 +870,19 @@
        "fixture",
        null,
        [
-        "ST08 board smart"
+        "ST08 board smart CL_EAVE_Board"
+       ]
+      ],
+      [
+       "ST08 board smart CL_PORCH_Board",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST08 board smart CL_PORCH_Board"
        ]
       ],
       [
@@ -1474,7 +1486,7 @@
      "name": "งานสุขาภิบาล",
      "rows": [
       [
-       "ST16 concrete pad",
+       "ST16 concrete pad SN_PadPump",
        1,
        "หน่วย",
        100,
@@ -1482,7 +1494,19 @@
        "fixture",
        null,
        [
-        "ST16 concrete pad"
+        "ST16 concrete pad SN_PadPump"
+       ]
+      ],
+      [
+       "ST16 concrete pad SN_PadTank",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST16 concrete pad SN_PadTank"
        ]
       ],
       [
@@ -2533,5 +2557,17 @@
     }
    ]
   }
- ]
+ ],
+ "left_out": {
+  "ไม้แบบ": "fixture: no work rows",
+  "ตะปู": "fixture: no work rows",
+  "ลวดผูกเหล็ก": "fixture: no work rows",
+  "นั่งร้าน": "fixture: no work rows",
+  "งานเตรียม": "fixture: no work rows",
+  "ทำความสะอาด": "fixture: no work rows",
+  "ยาแนวกระเบื้อง": "fixture: no work rows",
+  "คลิปยึดกระเบื้อง": "fixture: no work rows",
+  "รางน้ำ": "fixture: no work rows",
+  "เบรกเกอร์": "fixture: no work rows"
+ }
 }

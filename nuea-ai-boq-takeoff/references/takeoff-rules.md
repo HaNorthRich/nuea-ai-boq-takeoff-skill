@@ -16,12 +16,53 @@ and its source: `"ฐาน 14 ชิ้น × 1.00×1.00×0.30 = 4.2 → 4.5"` 
    engineer in the note.
 
 ## Units and rounding
-- Ready-mix concrete: net m³ → round **up** to 0.5 (`ceil(x*2)/2`). `build_boq.py` refuses anything else.
+- Ready-mix concrete is ordered **per pour**, not per row: pieces cast together are one row naming all their keys
+  (footing + stub; ground beam + ledges + column heads poured with it; slab + its edge), net m³ summed, then round
+  **up** to 0.5 (`ceil(x*2)/2`). A pour under 0.5 m³ on its own (a pump pad, a tank base, steps) is site-mixed: label
+  it `คอนกรีตผสมเองหน้างาน …` with its net volume, priced by the materials, one row per pour (never merged). `build_boq.py` refuses any other ready-mix
+  quantity. Say on every concrete row whether the grade is cylinder or cube strength (see columns below).
+- Merge rows of the same product before rounding (adhesive, paint, hinges named by several stages): one row, all keys.
 - Rebar sold in 10 m bars: `ceil(m × factor / 10)`; factor 1.10 main bars (laps), 1.05 mats and offcuts. Stirrups:
   count `(L / s + 1)` × stirrup length (0.20×0.40 beam ≈ 1.06 m, 0.20×0.20 column ≈ 0.75 m). Modelled rebar
   (`members`): `bar≈6mm` = RB6, `≈12mm` = DB12; the total length already includes what was modelled.
-- Steel sections 6 m: `ceil(m × 1.05 / 6)`; hips and valleys with mitres × 1.10. PVC pipe 4 m. Round counts up.
+- Steel sections 6 m: `ceil(m × 1.05 / 6)`; hips and valleys with mitres × 1.10. Stick lengths come from the spec's
+  `stock` when it gives one; otherwise PVC water and drain pipe 4 m, yellow PVC conduit **2.92 m**. Round counts up.
+- A spec quantity written per size (`length_by`, `count_by` in takeoff.md: wire by cross-section, clips by conduit size)
+  is one row per size, each naming the same key.
 - Tie wire ≈ 18 kg per tonne of rebar in the section. Nails ≈ 0.25 kg per m² of formwork.
+
+## Buyable units
+A row is in the unit the store or the crew sells. When the work is priced by area but the material by pack, write two
+rows: the material in packs and the labour in m² (the material row's labour empty, the labour row's material empty).
+
+| work | material row | labour row |
+|---|---|---|
+| paint | pails: area × coats ÷ coverage per litre on the product × litres per pail, rounded up per product | m² |
+| brick wall | bricks (`ก้อน`, per m² × 1.05) and mortar (bags or m³) | m² |
+| plaster | ready plaster bags (coverage per bag at the thickness) | m² |
+| tiles | m² × 1.05, adhesive bags (1 per 5 m²), grout bags (1 per 3 m²) | m² |
+| boards (gypsum, cement, fibre) | sheets = area ÷ sheet area × 1.05, not the spec's piece count | m² |
+| wire THW ≤ 4 mm² | 100 m rolls; larger sizes by the metre | m |
+| screws, clips, rivets | boxes or packs of the size the product names | — |
+| steel and aluminium sections | 6 m sticks (or the stated length) | kg or m |
+
+## Work with no piece
+The model holds pieces for what is built, not for how it is built. Every construction model's BOQ has a row for each
+of these when the house needs it (`scripts/boq_coverage.py` checks the word in a row's label), or a reason in the
+quantity file's `"left_out"` (`{"นั่งร้าน": "ผู้รับเหมามีเอง ไม่คิดค่า"}`):
+
+| word in the row's label | when | how much |
+|---|---|---|
+| `ไม้แบบ` | any concrete | side areas of the concrete pieces (`area.side`, or the spec's `form`); add props for slabs |
+| `ตะปู` | any concrete | 0.25 kg per m² of formwork |
+| `ลวดผูกเหล็ก` | any rebar, ties, stirrups | 18 kg per tonne of bars |
+| `นั่งร้าน` | always | exterior wall perimeter × height (m²), or one lump sum |
+| `งานเตรียม` | always | setting out, clearing, temporary power, water and toilet: lump sum |
+| `ทำความสะอาด` | always | cleaning and debris removal: lump sum |
+| `ยาแนวกระเบื้อง` | any tiles | 1 bag per 3 m² of floor and wall tile |
+| `คลิปยึดกระเบื้อง` | a tiled roof | about 1/3 of the tiles |
+| `รางน้ำ` | any roof | gutter and downpipes as modelled or drawn; none → `left_out` with the reason |
+| `เบรกเกอร์` | electrical points | one branch breaker per circuit of the panel |
 
 ## 1 งานโครงสร้าง
 Every member size, bar count, spacing and grade used below is read from the drawing or the model as drawn. The

@@ -73,7 +73,8 @@
    "ST07 weld RW1",
    "ST08 board gyp",
    "ST08 board mr",
-   "ST08 board smart",
+   "ST08 board smart CL_EAVE_Board",
+   "ST08 board smart CL_PORCH_Board",
    "ST08 cline CF1",
    "ST08 joint CJ1",
    "ST08 joint CJ2",
@@ -162,7 +163,8 @@
    "ST14 piece DR1",
    "ST14 piece DR2",
    "ST14 piece DS1",
-   "ST16 concrete pad",
+   "ST16 concrete pad SN_PadPump",
+   "ST16 concrete pad SN_PadTank",
    "ST16 device aav",
    "ST16 device cv",
    "ST16 device fco",
@@ -211,6 +213,7 @@
    "ST17 fixture stop",
    "ST17 fixture wc"
   ],
+  "key_parity": [],
   "keys": {
    "ST01 concrete F1": {
     "n": 9,
@@ -511,11 +514,17 @@
     "count": 3.0,
     "area": 4.281
    },
-   "ST08 board smart": {
-    "n": 2,
+   "ST08 board smart CL_EAVE_Board": {
+    "n": 1,
+    "th": "ฝ้าสมาร์ทบอร์ด SCG รุ่นเซาะร่องระบายอากาศครึ่งแผ่น 60 × 120 × 0.4 ซม.…",
+    "count": 60.0,
+    "area": 20.189
+   },
+   "ST08 board smart CL_PORCH_Board": {
+    "n": 1,
     "th": "ฝ้าสมาร์ทบอร์ด SCG รุ่นเรียบ 60 × 120 × 0.4 ซม.",
-    "count": 70.0,
-    "area": 24.636
+    "count": 10.0,
+    "area": 4.447
    },
    "ST08 cline CF1": {
     "n": 6,
@@ -959,10 +968,15 @@
     "th": "กันชนประตูติดพื้น สแตนเลส (สมมติ: ยังไม่ได้เลือกรุ่น)",
     "count": 4.0
    },
-   "ST16 concrete pad": {
-    "n": 2,
+   "ST16 concrete pad SN_PadPump": {
+    "n": 1,
+    "th": "แท่นคอนกรีตรองปั๊ม 0.45 × 0.45 สูง 0.30 ม. (สมมติ)",
+    "count": 1.0
+   },
+   "ST16 concrete pad SN_PadTank": {
+    "n": 1,
     "th": "ฐานคอนกรีตกลมรองถังน้ำ Ø1.10 หนา 0.10 ม. (สมมติ)",
-    "count": 2.0
+    "count": 1.0
    },
    "ST16 device aav": {
     "n": 1,
@@ -1208,27 +1222,27 @@
    "UN_W4_B1_Frame"
   ]
  },
- "coverage": "pieces with a product (th): 207 · counted by rows 207 · excluded with a reason 0 · uncovered 0\n✓ every piece and material is counted",
+ "coverage": "pieces that need a row (a product or an element): 209 · counted by rows 209 · excluded with a reason 0 · uncovered 0\n✓ every piece and material is counted",
  "totals": {
-  "total": 28018.49,
-  "subtotal": 22770.0,
+  "total": 28289.2,
+  "subtotal": 22990.0,
   "work": [
    4290.0,
-   2090.0,
-   550.0,
-   4400.0,
-   3410.0,
+   2200.0,
+   440.0,
+   4510.0,
+   3520.0,
    2310.0,
    5720.0
   ],
   "amount": [
    5278.85,
-   2571.75,
-   676.78,
-   5414.2,
-   4196.01,
+   2707.1,
+   541.42,
+   5549.56,
+   4331.36,
    2842.46,
-   7038.44
+   7038.45
   ]
  }
 }

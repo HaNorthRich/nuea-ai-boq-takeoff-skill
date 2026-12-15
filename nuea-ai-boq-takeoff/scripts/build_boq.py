@@ -118,6 +118,10 @@ def check(d):
         raise bad("rates ใส่ได้แค่ overhead profit vat เป็นเศษส่วน 0 ถึงน้อยกว่า 1 (7% = 0.07)")
     if any(not isinstance(t, str) for t in d.get("notes") or []):
         raise bad("notes ต้องเป็นรายการข้อความ")
+    left = d.get("left_out") or {}   # work no model piece stands for, left out on purpose (scripts/boq_coverage.py)
+    if not isinstance(left, dict) or any(not isinstance(k, str) or not 0 < len(k) <= 30 or "\n" in k
+                                         or not isinstance(v, str) or not v.strip() for k, v in left.items()):
+        raise bad('left_out ต้องเป็น {"ชื่องาน": "เหตุผล"}')
     ex = d.get("excluded") or {}   # pieces of the model with no row, each with its reason (scripts/boq_coverage.py)
     if not isinstance(ex, dict) or any(not KEY.fullmatch(k) or not isinstance(v, str) or not v.strip() for k, v in ex.items()):
         raise bad('excluded ต้องเป็น {"STnn element type": "เหตุผล"}')
@@ -163,7 +167,9 @@ def check(d):
             raise bad(f"หน่วยและหมายเหตุต้องเป็นข้อความหรือ null: {where}")
         if sup not in (None, "", CUSTOMER):
             raise bad(f'ช่องผู้จัดหาใส่ได้แค่ "{CUSTOMER}" หรือเว้นว่าง: {where}')
-        if lab.startswith("คอนกรีต") and u == "ลบ.ม." and q is not None and abs(q * 2 - round(q * 2)) > 1e-9:
+        if "ผสมเอง" in lab and u == "ลบ.ม." and q is not None and q >= 0.5:
+            raise bad(f"คอนกรีตผสมเองหน้างานใช้กับการเทที่เล็กกว่า 0.5 ลบ.ม. (ที่ใหญ่กว่าสั่งผสมเสร็จต่อการเท): {where} = {q}")
+        if lab.startswith("คอนกรีต") and "ผสมเอง" not in lab and u == "ลบ.ม." and q is not None and abs(q * 2 - round(q * 2)) > 1e-9:
             raise bad(f"คอนกรีตผสมเสร็จสั่งเป็นขั้น 0.5 ลบ.ม.: {where} = {q}")
         n += 1
     return n
@@ -854,7 +860,15 @@ def selftest():
     assert ks(["ST06 masonry WL", "ST06 plaster PL1"]) == 4 and ks(["ST01 concrete F1", "ST99 piece X"]) is None
     assert [ks(["ST12b conduit 1/2"]), ks(["ST12b box EL9"]), ks(["ST12b wire 2.5"]), ks(["ST16 tank water"]),
             ks(["ST16 tank septic"]), ks(["ST16 pump PUMP"]), ks(["ST16 pipe W_2"])] == [4, 4, 7, 7, 4, 7, 4]
-    assert ks(["ST06 bead BD1"]) == 4
+    assert ks(["ST06 bead BD1"]) == 4 and ks(["ST06 steel AS"]) == 2 and ks(["ST12b conduit total CD_Wire"]) == 4
+    assert ks(["ST16 tank water SN_Tank"]) == 7 and ks(["ST16 tank septic SN_Septic"]) == 4   # a split key keeps its rule
+    rs = instalments.row_stage
+    assert rs(3, "x", "สายไฟ THW ขนาด 2.5 ตร.มม.", ["ST12b conduit total CD_Wire"])[0] == 7
+    assert rs(3, "x", "สายนำสัญญาณ RG6", ["ST12b conduit total CD_Coax"])[0] == 7
+    assert rs(3, "x", "กิ๊บจับท่อ CC20", ["ST12b conduit total CD_Clips"])[0] == 4
+    assert rs(3, "x", "ค่าแรงเดินสายไฟ THW 2.5", ["ST12b conduit total CD_Wire"])[0] == 7
+    assert rs(3, "x", "ค่าแรง เดินสายไฟ THW 4", ["ST12b conduit total CD_Wire"])[0] == 7
+    assert rs(3, "x", "ท่อร้อยสายไฟ PVC 20 มม.", ["ST12b conduit 20"])[0] == 4
     # the table as DECISIONS.md ADR-007 item 6 states it, stage by stage
     adr = {1: "ST00 ST01 ST02 ST03 ST03b ST04 ST05", 2: "ST07", 3: "ST06", 4: "ST16", 5: "ST08 ST11",
            6: "ST09 ST10 ST13 ST14 ST15", 7: "ST12 ST12b ST17 ST18 ST19"}
@@ -897,6 +911,28 @@ def selftest():
         except ValueError:
             continue
         raise AssertionError("a 9-item row or a blank reason passed")
+    check(one(row("คอนกรีตผสมเองหน้างาน บ่าห้องน้ำ", 0.07, "ลบ.ม.", 1, 1, "", None, None)))   # a small site mix: no 0.5 step
+    try:
+        check(one(row("คอนกรีตผสมเองหน้างาน พื้น", 2.3, "ลบ.ม.", 1, 1, "", None, None)))
+        raise AssertionError("a large site-mixed pour passed")
+    except ValueError:
+        pass
+    try:
+        check(one(row("คอนกรีตผสมเสร็จ 240 ksc", 4.2, "ลบ.ม.", 1, 1, "", None, None)))
+        raise AssertionError("ready-mix 4.2 passed")
+    except ValueError:
+        pass
+    assert [x[1] for x in lk([(1, "งานสถาปัตยกรรม", "2.1", "งานผนัง", 9, [("ผนังก่ออิฐมอญ", 7, []), ("ผนังฉาบเรียบ", 8, [])])])] == \
+        ["2.1 ผนัง · ผนังก่ออิฐมอญ", "2.1 ผนัง · ผนังฉาบเรียบ"]   # a wall section with no keys: by the word rules
+    for bad_left in ({"ไม้แบบ": " "}, ["ไม้แบบ"], {"x" * 31: "y"}, {"ไม้\nแบบ": "y"}, {"": "y"}):
+        try:
+            check({**dk, "left_out": bad_left})
+        except ValueError:
+            continue
+        raise AssertionError(f"left_out passed: {bad_left!r}")
+    # a keyed section named with ผนัง is listed as itself, not as wall items
+    assert lk([(1, "งานสถาปัตยกรรม", "2.4", "งานพื้นและผนังกระเบื้อง", 9, [("ก", 7, ["ST11 tile FL1"]), ("ข", 8, ["ST11 bed FL1"])])]) == \
+        [("งานสถาปัตยกรรม", "2.4 งานพื้นและผนังกระเบื้อง", 9, 5, "")]
     for bad_keys in ([], ["concrete F1"], ["ST01"], "ST01 concrete F1", [1], ["ST01 concrete F1\nทำอย่างอื่น"]):
         try:
             check({**dk, "sheets": [{**dk["sheets"][0], "sections": [{"code": "1.1", "name": "x", "rows": [

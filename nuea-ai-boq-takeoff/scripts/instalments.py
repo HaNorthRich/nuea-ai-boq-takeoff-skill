@@ -4,12 +4,13 @@ Every amount is a formula on the BOQ sheets, so a price typed into a chapter she
 Which BOQ work falls in which instalment is a table on the แบ่งงวด tab with yellow cells the user can change.
 """
 
+import re
 import unicodedata
 
 PAY, CHECK = "แบ่งงวด", "ตรวจก่อนจ่าย"
 SHEETS = (PAY, CHECK)
 # (done-when text) per instalment, in the clip's order: roof before brick, so the crew lays brick in the shade
-STAGES = ["ฐานราก ตอม่อ เสา คานคอดิน พื้น", "โครงหลังคา มุงกระเบื้อง โรงรถ", "ก่ออิฐ เสาเอ็น ทับหลัง",
+STAGES = ["ฐานราก ตอม่อ เสา คานคอดิน พื้น", "โครงหลังคา มุงกระเบื้อง", "ก่ออิฐ เสาเอ็น ทับหลัง",
           "ฉาบผนัง บัว งานภายนอก เดินท่อประปาและสุขาภิบาล", "ฝ้า กระเบื้องพื้น กรุผนัง", "ทาสี ติดประตูหน้าต่าง",
           "สุขภัณฑ์ ไฟฟ้า งานเบ็ดเตล็ด ส่งมอบ"]
 SAMPLE = {"advance": 0.05, "retention": 0.05, "months": 6}   # sample values in yellow cells, not advice
@@ -30,7 +31,8 @@ BY_STAGE = {"ST00": 1, "ST01": 1, "ST02": 1, "ST03": 1, "ST03b": 1, "ST04": 1, "
 # (stage, element[, type]) first. A QS check moved buried conduit and its boxes to 4 (laid and photographed before
 # plaster; the wire stays 7) and the water tank and pump to 7 (set and tested last; septic and grease tanks stay 4)
 BY_STAGE_ELEMENT = {("ST06", "plaster"): 4, ("ST06", "bead"): 4, ("ST12b", "conduit"): 4, ("ST12b", "flex"): 4,
-                    ("ST12b", "box"): 4, ("ST16", "tank", "water"): 7, ("ST16", "pump"): 7}
+                    ("ST12b", "box"): 4, ("ST16", "tank", "water"): 7, ("ST16", "pump"): 7,
+                    ("ST06", "steel"): 2}   # the wall plate (อะเส) carries the roof: paid with the roof frame
 
 CHECKS = {   # (what to check, how to see it) · drafted by a QS reviewer, the first line per instalment is the clip's
     "ทุกงวด": [
@@ -52,7 +54,7 @@ CHECKS = {   # (what to check, how to see it) · drafted by a QS reviewer, the f
         ("ระยะแปตามสเปกกระเบื้อง ไม่ห่างจนกระเบื้องแอ่น", "สเปกกระเบื้อง · ตลับเมตร"),
         ("โครงยึดแน่น ไม่มีจุดที่ขาดหรือหลวม", "ให้ผู้รับเหมาพาดู ไม่ต้องปีนขึ้นหลังคาเอง"),
         ("กระเบื้องมุงเรียบเสมอกัน ไม่แตกร้าว ครอบสันแน่นหนา", "มองจากพื้นดิน"),
-        ("โรงรถมีครบตามแบบ ทั้งโครงและหลังคา", "แบบสถาปัตย์ · รายการงวดนี้"),
+        ("ถ้ามีโรงรถ: โรงรถมีครบตามแบบ ทั้งโครงและหลังคา", "แบบสถาปัตย์ · รายการงวดนี้"),
         ("ให้ผู้ควบคุมงานยืนยันว่าโครงหลังคาเป็นไปตามแบบ", "ผู้ควบคุมงานเซ็นยืนยัน")],
     3: [("มีเสาเอ็นกับทับหลังครบทุกช่องประตูหน้าต่าง", "แบบผนัง · เดินนับทีละช่อง"),
         ("ผนังได้ดิ่ง ไม่เอียง ไม่ป่อง", "ลูกดิ่ง · ไม้บรรทัดยาว"),
@@ -141,7 +143,7 @@ def keys_stage(keys):
     for key in keys or ():
         stage, _, rest = key.partition(" ")
         el = "(no element)" if rest.startswith("(no element)") else rest.split(" ")[0]
-        ty = rest[len(el):].strip()
+        ty = rest[len(el):].strip().split(" ")[0]   # a split key's type is followed by a piece name
         n = BY_STAGE_ELEMENT.get((stage, el, ty)) or BY_STAGE_ELEMENT.get((stage, el)) or BY_STAGE.get(stage)
         if n is None:
             return None
@@ -149,9 +151,15 @@ def keys_stage(keys):
     return max(ns) if ns else None
 
 
+WIRE = ("สายไฟ", "สายนำสัญญาณ", "สายเคเบิล")   # wire a conduit stage holds is pulled last, paid with the points (7)
+
+
 def row_stage(sheet_no, section, label, keys):
     """(instalment, warning) of one BOQ row: its pieces' stage when it names them, else the word rules."""
     n = keys_stage(keys)
+    lab = re.sub(r"^\s*ค่าแรง(งาน)?\s*(เดิน|ร้อย)?\s*", "", str(label))   # the wire's own labour row too
+    if n == 4 and keys and all(k.startswith("ST12b ") for k in keys) and lab.startswith(WIRE):
+        n = 7
     return (n, "") if n else stage_of(sheet_no, section, label if is_wall(sheet_no, section) else None)
 
 
@@ -162,8 +170,9 @@ def links(index):
     for _, sheet, code, name, total, items in index:
         no = kind(sheet)
         got = [row_stage(no, name, lab, keys) for lab, row, keys in items]
-        if is_wall(no, name) or len(set(got)) > 1:   # rows in more than one instalment: listed one by one
-            head = f"{code} ผนัง" if is_wall(no, name) else f"{code} {name}"
+        wall = is_wall(no, name) and not any(keys for _, _, keys in items)   # word rules split a wall section by item
+        if wall or len(set(got)) > 1:   # rows in more than one instalment: listed one by one
+            head = f"{code} ผนัง" if wall else f"{code} {name}"
             out += [(sheet, f"{head} · {lab.strip()}", row, *g) for (lab, row, _), g in zip(items, got)]
         else:
             out.append((sheet, f"{code} {name}", total, *got[0]))

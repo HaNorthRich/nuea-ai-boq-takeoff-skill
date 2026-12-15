@@ -359,7 +359,9 @@ structure sheets), or `anchor_bolt` or `dowel` (carried for the BOQ, not drawn).
 nuea-ai-boq-takeoff sorts every piece by its `element` into one of these classes: the class says what the take-off
 measures from the geometry, beside the `count` / `length` / `area` the stage wrote in the spec. Every `element` word a
 build writes belongs in this table, the Specs words above included; a word missing here is still listed under its stage
-when the piece carries `th`, but only counted, never measured. The BOQ's own test holds its map and this table equal,
+when the piece carries `th`, but only counted, never measured. A `count`, `length` or `area` may be written per size as
+JSON (`{"1.5": 321.2, "2.5": 288.8}`); pieces of one `element` and `type` that name different products in `th`
+get a stage line each, keyed by the piece's name. The BOQ's own test holds its map and this table equal,
 and `sync_shared.py` runs it on every sync.
 
 | class | `element` words | measured |
@@ -373,5 +375,5 @@ and `sync_shared.py` runs it on every sync.
 | ceiling | `board` | one face m2 |
 | finish | `plaster` `paint` `tile` `bed` `membrane` `wool` `finish` `termite_area` | one face m2 |
 | linear | `bead` `skirt` `trim` `weld` `strip` `joint` | length m |
-| pipe | `pipe` `conduit` `flex` `wire` | run length m |
+| pipe | `pipe` `conduit` `flex` `wire` `termite_pipe` | run length m |
 | item | `piece` `point` `device` `fitting` `fixture` `tank` `pump` `manhole` `counter` `cap_piece` `plate` `box` `anchor_bolt` `dowel` | pieces counted |

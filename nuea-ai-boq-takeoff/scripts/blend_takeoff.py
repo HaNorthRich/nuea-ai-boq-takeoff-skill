@@ -20,6 +20,7 @@ import os
 import re
 import sys
 import tempfile
+import unicodedata
 
 import bmesh
 import bpy
@@ -181,21 +182,41 @@ ELEMENT = {e: cls for cls, es in (
     ("ceiling", "board"),
     ("finish", "plaster paint tile bed membrane wool finish termite_area"),
     ("linear", "bead skirt trim weld strip joint"),
-    ("pipe", "pipe conduit flex wire"),
+    ("pipe", "pipe conduit flex wire termite_pipe"),
     ("item", "piece point device fitting fixture tank pump manhole counter cap_piece plate box anchor_bolt dowel"),   # counted
 ) for e in es.split()}
 
 
 def spec_of(o):
     """The words a stage writes on a piece, its data's over the object's: element, type, th, grade, bar, count, length (m),
-    area (m2) … Only plain values: arrays and name lists stay in the .blend."""
+    area (m2) … Only plain values: arrays and name lists stay in the .blend. A count, length or area written per size as
+    JSON (`{"1.5": 321.2, "2.5": 288.8}`: wire by cross-section, clips by conduit size) is kept as that dict."""
     d = {}
     for src in (o, o.data):
         if src is not None:
-            d.update((k, r(v, 3) if isinstance(v, float) else v) for k, v in src.items()
-                     if not k.startswith("_") and isinstance(v, (str, int, float))
-                     and not (isinstance(v, str) and v.startswith(("[", "{"))))   # encoded coordinate lists
+            for k, v in src.items():
+                if k.startswith("_"):
+                    continue
+                if isinstance(v, str) and v.startswith(("[", "{")):   # encoded coordinate lists, or a quantity by size
+                    by = by_size(v) if k in QTY else None
+                    if by:
+                        d[k] = by
+                    continue
+                if isinstance(v, (str, int, float)):
+                    d[k] = r(v, 3) if isinstance(v, float) else v
     return d
+
+
+def by_size(text):
+    """{size: quantity} from a JSON object of at most 50 short keys and plain numbers, else None."""
+    try:
+        v = json.loads(text)
+    except ValueError:
+        return None
+    if isinstance(v, dict) and 0 < len(v) <= 50 and all(isinstance(k, str) and 0 < len(k) <= 12 and num(x)
+                                                         and math.isfinite(x) and x >= 0 for k, x in v.items()):
+        return {k: r(x, 3) for k, x in v.items()}
+    return None
 
 
 def classify(o, cols, spec=None):
@@ -551,6 +572,13 @@ def group_line(xs):
     out = {k: v for k, v in specs[0].items() if k not in ("element", "type") + QTY and all(s.get(k) == v for s in specs)}
     for k in QTY:
         vals = [s[k] for s in specs if num(s.get(k))]
+        bys = [s[k] for s in specs if isinstance(s.get(k), dict)]
+        if bys:   # per size, summed size by size: `length_by` {"1.5": 321.2, …}
+            merged = {}
+            for b in bys:
+                for size, v in b.items():
+                    merged[size] = r(merged.get(size, 0) + v, 3)
+            out[k + "_by"] = merged
         if vals:
             out[k] = r(sum(vals), 3)
             if len(vals) < len(xs):
@@ -581,19 +609,49 @@ def group_line(xs):
     return f"×{len(xs)} {json.dumps(dict(spec=out, measured=m), ensure_ascii=False)}"
 
 
-def stage_report(rows, P):
-    """One section per stage collection; a piece without an `element` gets a line of its own under its name."""
-    groups = {}
+def one_line(text):
+    """A name or type as a stage line prints it: control and format characters become '?', so a piece's name cannot
+    start a line of its own in takeoff.md (scripts/boq_coverage.py's one_line() is the same)."""
+    return "".join("?" if unicodedata.category(c)[0] == "C" or unicodedata.category(c) in ("Zl", "Zp") else c
+                   for c in str(text))
+
+
+def stage_keys(rows):
+    """{piece name: (element, type)} as the stage lines name the staged pieces. A (stage, element, type) whose pieces name
+    more than one product (`th`) gets a line per product, its type followed by the first name (sorted) of that product's
+    pieces, since one BOQ row cannot price different products; a piece with no element is a line of its own.
+    scripts/boq_coverage.py builds the same keys."""
+    groups, keys = {}, {}
     for x in rows:
         if staged(x):
             s = x.get("spec", {})
-            key = (s["element"], str(s.get("type", ""))) if s.get("element") else ("(no element)", x["name"])
-            groups.setdefault(x["col"], {}).setdefault(key, []).append(x)
+            if s.get("element"):
+                g = ("ST" + STAGE.search(x["col"]).group(1), one_line(s["element"]), one_line(s.get("type", "")))
+                groups.setdefault(g, []).append(x)
+            else:
+                keys[x["name"]] = ("(no element)", one_line(x["name"]))
+    for (_, el, ty), xs in groups.items():
+        by = {}
+        for x in xs:
+            by.setdefault(x["spec"].get("th") or "", []).append(x["name"])
+        mixed = len([t for t in by if t]) > 1
+        for names in by.values():
+            for n in names:
+                keys[n] = (el, f"{ty} {one_line(min(names))}".strip()) if mixed else (el, ty)
+    return keys
+
+
+def stage_report(rows, P):
+    """One section per stage collection; a piece without an `element` gets a line of its own under its name."""
+    groups, keys = {}, stage_keys(rows)
+    for x in rows:
+        if staged(x):
+            groups.setdefault(x["col"], {}).setdefault(keys[x["name"]], []).append(x)
     if groups:
         P("## Stages (one line per element and type: ×pieces · spec = the words the pieces share and the stage's own "
           "count / length m / area m2 summed · measured = the geometry summed)")
     for col in sorted(groups):
-        P(f"### {col}")
+        P(f"### {one_line(col)}")
         for (el, ty), xs in sorted(groups[col].items()):
             P(f"- {el} {ty} {group_line(xs)}")
 
@@ -787,12 +845,19 @@ def selftest():
     piece("SN_W_2", [(5, 0, 0, 6, 0.06, 0.06)], "ST16", element="pipe", type="W_2", od_m=0.06)
     piece("SN_X_2", [(5, 1, 0, 6, 1.06, 0.06)], "ST16", element="pipe", type="X_2", od_m="0.06")   # bad od: no crash
     piece("CD_01", [(5, 2, 0, 6, 2.02, 0.02)], "ST12b", element="conduit", type="1/2", length=1.0)
+    # one type, several products: a line each, by name · a quantity per size written as JSON is read, not dropped
+    piece("CD_Wire", [(5, 3, 0, 6, 3.02, 0.02)], "ST12b", element="conduit", type="total", th="สายไฟ THW",
+          length='{"1.5": 321.2, "2.5": 288.8}')
+    piece("CD_Holes", [(5, 4, 0, 6, 4.02, 0.02)], "ST12b", element="conduit", type="total", th="งานเจาะผนัง", count=4)
+    piece("CD_Wire2", [(5, 5, 0, 6, 5.02, 0.02)], "ST12b", element="conduit", type="total", th="สายไฟ THW",
+          length='{"1.5": 10, "4": 5}')   # a second piece of the same product: summed size by size
+    piece("CD_Bare", [(5, 6, 0, 6, 6.02, 0.02)], "ST12b", element="conduit", type="total")   # no th: a line of its own
     rows, openings, *_ = measure(skip=[])
     by = {x["name"]: x for x in rows}
     got = {n: by[n]["cls"] for n in by}
     assert {n: c for n, c in got.items() if "_Lean" in n} == {f"F1_P{i}_Lean": "structure" for i in range(12)}, got
     got = {n: c for n, c in got.items() if "_Lean" not in n}
-    assert got == {"CD_01": "pipe", "F1_A1_Conc": "structure", "F1_B1_Conc": "structure", "WL_A_Brick": "wall", "AS_A_Tube": "steel",
+    assert got == {"CD_01": "pipe", "CD_Wire": "pipe", "CD_Holes": "pipe", "CD_Wire2": "pipe", "CD_Bare": "pipe", "F1_A1_Conc": "structure", "F1_B1_Conc": "structure", "WL_A_Brick": "wall", "AS_A_Tube": "steel",
                    "EL_Sockets": "item", "EL_Sockets2": "item", "Gizmo": "other", "C1_A1_Dowels": "item", "PC2_Walls_in": "finish",
                    "RF_Bed_N": "roof", "RF_Bed_S": "roof", "UN_W1_A_Frame": "opening", "UN_D1_B_Frame": "opening",
                    "UN_D1_B_Leaf": "item", "UN_D1_B_Hinges": "item", "UN_D1_B_Lock": "item", "SN_W_2": "pipe", "SN_X_2": "pipe"}, got
@@ -825,7 +890,16 @@ def selftest():
     assert "UN_W1_A_Glass" not in text and "## other (not classified — look at each before ignoring): Gizmo" in text, text
     assert "## finish" not in text and "## roof" not in text, text   # staged rows are not listed twice
     assert '"length": 1.0' in line("T ST12b Conduit", "- conduit 1/2 ×1 "), sect
-    assert piece_specs(rows) == 29 and "each stage section" in text.splitlines()[0], text.splitlines()[0]
+    wire = line("T ST12b Conduit", "- conduit total CD_Wire ×2 ")
+    assert '"1.5": 331.2' in wire and '"2.5": 288.8' in wire and '"4": 5' in wire and "สายไฟ THW" in wire, wire
+    assert line("T ST12b Conduit", "- conduit total CD_Bare ×1 "), sect
+    assert '"count": 4' in line("T ST12b Conduit", "- conduit total CD_Holes ×1 ") and "- conduit total ×" not in text, sect
+    assert by_size(json.dumps({str(i): 1 for i in range(51)})) is None and by_size(json.dumps({str(i): 1 for i in range(50)}))
+    assert by_size('{"1.5": true}') is None
+    assert by_size('{"a": NaN}') is None and by_size('{"a": -1}') is None and by_size('{"a": Infinity}') is None
+    assert stage_keys([{"name": "X\n## y", "cls": "item", "col": "T ST01 F", "spec": {"th": "x"}}]) == {"X\n## y": ("(no element)", "X?## y")}
+    assert by_size('{"a": 1, "b": "x"}') is None and by_size("[1, 2]") is None and by_size('{"' + "k" * 13 + '": 1}') is None
+    assert piece_specs(rows) == 33 and "each stage section" in text.splitlines()[0], text.splitlines()[0]
     print("SELFTEST OK")
 
 

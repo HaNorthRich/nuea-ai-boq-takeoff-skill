@@ -35,21 +35,68 @@ def safe(text, most=100):
     return one if len(one) <= most else one[:most - 1] + "…"
 
 
-def piece_keys(takeoff):
-    """{key: [object names]} of every staged piece, and the set of keys whose pieces carry `th` (bought or paid for).
-    The key is built as blend_takeoff.py groups its stage lines."""
-    keys, bought = {}, set()
-    for x in takeoff.get("objects", []):
+def stage_keys(objects):
+    """{object name: key} of the staged pieces, as blend_takeoff.py's stage_keys() names their stage lines: "STnn element
+    type"; when the pieces of one stage, element and type name more than one product (`th`), the type is followed by the
+    first name (sorted) of each product's pieces; a piece with no element is "STnn (no element) <name>"."""
+    groups, keys = {}, {}
+    for x in objects:
         m = STAGE.search(x.get("col") or "")
         if not m or x.get("cls") == OTHER:
             continue
         s = x.get("spec") or {}
-        el = s.get("element")
-        key = canon(f"ST{m.group(1)} {el} {s.get('type', '')}" if el else f"ST{m.group(1)} (no element) {x['name']}")
-        keys.setdefault(key, []).append(x["name"])
-        if s.get("th"):
-            bought.add(key)
+        if s.get("element"):
+            groups.setdefault((f"ST{m.group(1)}", one_line(s["element"]), one_line(s.get("type", ""))), []).append(x)
+        else:
+            keys[x["name"]] = canon(f"ST{m.group(1)} (no element) {one_line(x['name'])}")
+    for (st, el, ty), xs in groups.items():
+        by = {}
+        for x in xs:
+            by.setdefault((x.get("spec") or {}).get("th") or "", []).append(x["name"])
+        mixed = len([t for t in by if t]) > 1
+        for names in by.values():
+            for n in names:
+                keys[n] = canon(f"{st} {el} {ty} {one_line(min(names))}" if mixed else f"{st} {el} {ty}")
+    return keys
+
+
+def piece_keys(takeoff):
+    """{key: [object names]} of every staged piece, and the set of keys that need a row: pieces that name a product
+    (`th`) or carry an `element` (a slab with no product text is still bought)."""
+    objects = takeoff.get("objects", [])
+    names = stage_keys(objects)
+    keys, bought = {}, set()
+    for x in objects:
+        if x.get("name") in names:
+            k = names[x["name"]]
+            keys.setdefault(k, []).append(x["name"])
+            s = x.get("spec") or {}
+            if s.get("th") or s.get("element"):
+                bought.add(k)
     return keys, bought
+
+
+# Work a contractor always prices that no model piece stands for (references/takeoff-rules.md "Work with no piece"):
+# (word a row's label holds, the element words in the take-off that make it needed; empty = every construction model)
+# A row meets a word when its label holds one of the spellings and none of the words that make it another thing
+# (a pipe cleaner is not site cleaning, a main breaker alone is not the branch breakers).
+REQUIRED = (("ไม้แบบ", {"concrete"}, ("ไม้แบบ",), ()),
+            ("ตะปู", {"concrete"}, ("ตะปู",), ("เกลียว", "ยิง", "รีเวท", "สกรู")),
+            ("ลวดผูกเหล็ก", {"rebar", "ties", "stirrups"}, ("ลวดผูกเหล็ก",), ()),
+            ("นั่งร้าน", set(), ("นั่งร้าน",), ()),
+            ("งานเตรียม", set(), ("งานเตรียมการ", "งานเตรียมพื้นที่", "งานเตรียมสถานที่"), ()),
+            ("ทำความสะอาด", set(), ("ทำความสะอาด",), ("น้ำยา", "ท่อ")),
+            ("ยาแนวกระเบื้อง", {"tile"}, ("ยาแนวกระเบื้อง",), ()),
+            ("คลิปยึดกระเบื้อง", {"roof_tile"}, ("คลิปยึดกระเบื้อง",), ()),
+            ("รางน้ำ", {"roof_tile", "sheet"}, ("รางน้ำฝน",), ("ทิ้ง",)),
+            ("เบรกเกอร์", {"point"}, ("เบรกเกอร์", "เบรคเกอร์"), ("เมน",)))
+
+
+def one_line(text):
+    """A name or type from the .blend as blend_takeoff.py prints it in a stage line: control and format characters
+    become '?', so a key from the file cannot hold a line break (the two scripts must agree)."""
+    return "".join("?" if unicodedata.category(c)[0] == "C" or unicodedata.category(c) in ("Zl", "Zp") else c
+                   for c in str(text))
 
 
 def cited(qty):
@@ -67,12 +114,25 @@ def cited(qty):
     return rows, {canon(k): r for k, r in ex.items()}
 
 
+def required(takeoff, qty):
+    """The REQUIRED words this house needs that no row label holds and "left_out" gives no reason for."""
+    els = {(x.get("spec") or {}).get("element") for x in takeoff.get("objects", []) if STAGE.search(x.get("col") or "")}
+    labels = [str(r[0]) for sh in qty.get("sheets", []) for sec in sh.get("sections", []) for r in sec.get("rows", []) if r]
+    left = qty.get("left_out") or {}
+    if not isinstance(left, dict) or not all(isinstance(r, str) and r.strip() for r in left.values()):
+        raise ValueError('"left_out" must map a kind of work to a reason (text)')
+    meets = lambda lab, spell, not_: any(w in lab for w in spell) and not any(w in lab for w in not_)
+    return [w for w, need, spell, not_ in REQUIRED
+            if (not need or need & els) and w not in left and not any(meets(lab, spell, not_) for lab in labels)]
+
+
 def coverage(takeoff, qty, specs=None):
     keys, bought = piece_keys(takeoff)
     rows, ex = cited(qty)
     done = set(rows) | set(ex)
     out = {"pieces": len(bought), "by_rows": len(bought & set(rows)), "excluded": len(bought & set(ex) - set(rows)),
-           "uncovered": sorted(bought - done), "unknown": sorted(done - set(keys))}
+           "uncovered": sorted(bought - done), "unknown": sorted(done - set(keys)),
+           "work": required(takeoff, qty) if keys else []}
     if specs is not None:
         key_of = {n: k for k, names in keys.items() for n in names}
         groups, missing, outside = 0, [], 0
@@ -89,7 +149,7 @@ def coverage(takeoff, qty, specs=None):
 
 
 def report(c, th=None):
-    lines = [f"pieces with a product (th): {c['pieces']} · counted by rows {c['by_rows']} · excluded with a reason "
+    lines = [f"pieces that need a row (a product or an element): {c['pieces']} · counted by rows {c['by_rows']} · excluded with a reason "
              f"{c['excluded']} · uncovered {len(c['uncovered'])}"]
     lines += [f"  ✗ no row: {safe(k)}" + (f" — {safe(th[k], 70)}" if th and k in th else "") for k in c["uncovered"]]
     lines += [f"  ✗ names no piece of this model: {safe(k)}" for k in c["unknown"]]
@@ -98,20 +158,19 @@ def report(c, th=None):
         lines.append(f"A-02 materials (drawings): {a['groups']} groups with pieces in the take-off · uncovered "
                      f"{len(a['uncovered'])} · groups with no take-off piece {a['outside']}")
         lines += [f"  ✗ A-02 material with no row: {safe(m, 160)}" for m in a["uncovered"]]
-    bad = c["uncovered"] or c["unknown"] or c.get("a02", {}).get("uncovered")
+    lines += [f"  ✗ no row for {w} (work no model piece stands for): add the row, or a reason in \"left_out\"" for w in c.get("work", [])]
+    bad = c["uncovered"] or c["unknown"] or c.get("a02", {}).get("uncovered") or c.get("work")
     lines.append("✗ not covered: add rows or reasons, then run again" if bad else "✓ every piece and material is counted")
     return "\n".join(lines), bool(bad)
 
 
 def first_th(takeoff):
     """The product text of each key, for the report: the person reading it sees what the piece is."""
-    out = {}
+    out, names = {}, stage_keys(takeoff.get("objects", []))
     for x in takeoff.get("objects", []):
-        m, s = STAGE.search(x.get("col") or ""), x.get("spec") or {}
-        if m and s.get("th") and x.get("cls") != OTHER:
-            el = s.get("element")
-            key = canon(f"ST{m.group(1)} {el} {s.get('type', '')}" if el else f"ST{m.group(1)} (no element) {x['name']}")
-            out.setdefault(key, safe(s["th"], 70))
+        s = x.get("spec") or {}
+        if x.get("name") in names and s.get("th"):
+            out.setdefault(names[x["name"]], safe(s["th"], 70))
     return out
 
 
@@ -122,33 +181,79 @@ def selftest():
                            obj("F1_B1_Conc", "T ST01 Footings", element="concrete", type="F1", th="คอนกรีต"),
                            obj("CD_1", "T ST12b Conduit", element="conduit", type="1/2", th="ท่อ PVC 1/2"),
                            obj("PC_Ceil_2", "T ST13 Paint Coat 2", th="สีฝ้า"),
-                           obj("F1_A1_Exc", "T ST01 Footings", element="excavation", type="F1"),   # no th: not bought
+                           obj("F1_A1_Exc", "T ST01 Footings", element="excavation", type="F1"),   # no th, an element: bought
+                           obj("F1_Helper", "T ST01 Footings"),                                       # neither: not bought
                            obj("Loose_Box", "Collection", element="concrete", type="F9", th="x"),    # no stage: not a piece
                            {"name": "Grid_Lines", "cls": "other", "col": "T ST00 Grid", "spec": {"th": "x"}}]}
     keys, bought = piece_keys(takeoff)
-    assert bought == {"ST01 concrete F1", "ST12b conduit 1/2", "ST13 (no element) PC_Ceil_2"}, bought
+    assert bought == {"ST01 concrete F1", "ST12b conduit 1/2", "ST13 (no element) PC_Ceil_2", "ST01 excavation F1"}, bought
     assert keys["ST01 concrete F1"] == ["F1_A1_Conc", "F1_B1_Conc"] and "ST01 excavation F1" in keys
     qty = {"sheets": [{"sections": [{"rows": [["คอนกรีต", 1, "ลบ.ม.", None, None, "", None, ["ST01  concrete F1"]],
                                               ["ท่อ", 10, "ม.", None, None, ""]]}]}],
-           "excluded": {"ST13 (no element) PC_Ceil_2": "นับรวมในแถวสีฝ้ารอบแรกแล้ว"}}
+           "excluded": {"ST13 (no element) PC_Ceil_2": "นับรวมในแถวสีฝ้ารอบแรกแล้ว", "ST01 excavation F1": "ในแถวค่าแรงฐานราก"},
+           "left_out": {w: "ทดสอบ" for w, *_ in REQUIRED}}
     c = coverage(takeoff, qty)
-    assert c["uncovered"] == ["ST12b conduit 1/2"] and c["by_rows"] == 1 and c["excluded"] == 1 and not c["unknown"], c
+    assert c["uncovered"] == ["ST12b conduit 1/2"] and c["by_rows"] == 1 and c["excluded"] == 2 and not c["unknown"], c
     assert report(c)[1] and "✗ no row: ST12b conduit 1/2" in report(c)[0]
     qty["sheets"][0]["sections"][0]["rows"][1].append(None)
     qty["sheets"][0]["sections"][0]["rows"][1].append(["ST12b conduit 1/2", "ST99 piece X"])
     c = coverage(takeoff, qty)
     assert not c["uncovered"] and c["unknown"] == ["ST99 piece X"] and report(c)[1], c
     qty["sheets"][0]["sections"][0]["rows"][1][7] = ["ST12b conduit 1/2"]
-    specs = {"items": [{"th": "คอนกรีต", "objects": ["F1_A1_Conc"]}, {"th": "ดินขุด", "objects": ["F1_A1_Exc"]},
+    specs = {"items": [{"th": "คอนกรีต", "objects": ["F1_A1_Conc"]}, {"th": "ชิ้นช่วย", "objects": ["F1_Helper"]},
                        {"th": "เส้นกริด", "objects": ["Grid_Lines"]}]}
     c = coverage(takeoff, qty, specs)
-    assert c["a02"] == {"groups": 2, "outside": 1, "uncovered": ["ดินขุด [ST01 excavation F1]"]}, c["a02"]
+    assert c["a02"] == {"groups": 2, "outside": 1, "uncovered": ["ชิ้นช่วย [ST01 (no element) F1_Helper]"]}, c["a02"]
     assert not c["uncovered"] and not c["unknown"] and report(c)[1], "an A-02 material with no row alone fails"
     c = coverage(takeoff, {**qty, "excluded": {**qty["excluded"], "ST99 piece X": "x"}})
     assert c["unknown"] == ["ST99 piece X"] and report(c)[1], "an excluded key of no piece fails"
-    qty["excluded"]["ST01 excavation F1"] = "ค่าขุดอยู่ในแถวค่าแรงฐานราก"
+    qty["excluded"]["ST01 (no element) F1_Helper"] = "ชิ้นช่วยวาง ไม่ได้ซื้อ"
     c = coverage(takeoff, qty, specs)
     assert not report(c)[1] and "✓" in report(c)[0], report(c)
+    # work no piece stands for: needed by the elements present, met by a row's label or a reason in "left_out"
+    c = coverage(takeoff, {**qty, "left_out": {}})
+    assert c["work"] == ["ไม้แบบ", "ตะปู", "นั่งร้าน", "งานเตรียม", "ทำความสะอาด"] and report(c)[1], c["work"]
+    assert "✗ no row for ไม้แบบ" in report(c)[0]
+    framed = json.loads(json.dumps(qty))
+    framed["left_out"] = {"ตะปู": "รวมในค่าไม้แบบ", "นั่งร้าน": "x", "งานเตรียม": "x", "ทำความสะอาด": "x"}
+    wrong = json.loads(json.dumps(qty))   # rows that only look like the work do not meet it
+    wrong["left_out"] = {"ไม้แบบ": "x"}
+    for lab in ("ตะปูเกลียวยึดแป", "น้ำยาทำความสะอาดท่อ PVC", "งานเตรียมพื้นผิว", "เมนเบรกเกอร์ 63A"):
+        wrong["sheets"][0]["sections"][0]["rows"].append([lab, 1, "ชิ้น", None, None, "", None, None])
+    pts = {"objects": takeoff["objects"] + [obj("EL_SW", "T ST12 Electrical", element="point", type="SW", th="สวิตช์")]}
+    assert {"ตะปู", "ทำความสะอาด", "งานเตรียม", "เบรกเกอร์"} <= set(coverage(pts, wrong)["work"]), coverage(pts, wrong)["work"]
+    wrong["sheets"][0]["sections"][0]["rows"].append(["เบรคเกอร์ลูกย่อย 1P 16A", 8, "ตัว", None, None, "", None, None])
+    assert "เบรกเกอร์" not in coverage(pts, wrong)["work"], "the other spelling meets it"
+    framed["sheets"][0]["sections"][0]["rows"].append(["ค่าไม้แบบฐานราก", 15, "ตร.ม.", None, None, "", None, None])
+    assert coverage(takeoff, framed)["work"] == [], coverage(takeoff, framed)["work"]
+    tiles = {"objects": takeoff["objects"] + [obj("TL_FL1", "T ST11 Tiles", element="tile", type="FL1", th="กระเบื้อง")]}
+    assert "ยาแนวกระเบื้อง" in coverage(tiles, framed)["work"]
+    sealant = json.loads(json.dumps(framed))   # a ceiling sealant row is not tile grout
+    sealant["sheets"][0]["sections"][0]["rows"].append(["รอยต่อฝ้า ยาแนวโพลียูรีเทน", 17, "ม.", None, None, "", None, None])
+    assert "ยาแนวกระเบื้อง" in coverage(tiles, sealant)["work"]
+    for bad in ({"ไม้แบบ": ""}, ["ไม้แบบ"]):
+        try:
+            coverage(takeoff, {**qty, "left_out": bad})
+            raise AssertionError(bad)
+        except ValueError:
+            pass
+    # one stage, element and type naming two products: a key per product, after its first piece's name
+    two = {"objects": [obj("CD_Wire", "T ST12b Conduit", element="conduit", type="total", th="สายไฟ"),
+                       obj("CD_Holes", "T ST12b Conduit", element="conduit", type="total", th="เจาะผนัง"),
+                       obj("P1_B2", "T ST02 Stubs", element="rebar", type="P1", th="เหล็กยืนเสา"),
+                       obj("P1_B1", "T ST02 Stubs", element="rebar", type="P1", th="เหล็กยืนเสา"),
+                       obj("P1_A2", "T ST02 Stubs", element="rebar", type="P1", th="เหล็กยืนตอม่อ")]}
+    assert sorted(piece_keys(two)[0]) == ["ST02 rebar P1 P1_A2", "ST02 rebar P1 P1_B1", "ST12b conduit total CD_Holes",
+                                           "ST12b conduit total CD_Wire"], piece_keys(two)[0]
+    assert piece_keys(two)[0]["ST02 rebar P1 P1_B1"] == ["P1_B2", "P1_B1"]
+    two["objects"].append(obj("P1_C1", "T ST02 Stubs", element="rebar", type="P1"))   # no th in a mixed group: its own key
+    assert piece_keys(two)[0].get("ST02 rebar P1 P1_C1") == ["P1_C1"], piece_keys(two)[0]
+    assert "ลวดผูกเหล็ก" in coverage({"objects": [obj("B1_Ties", "T ST03 Beams", element="ties", type="B1", th="ปลอก")]},
+                                      {"sheets": []})["work"], "one of the elements is enough"
+    assert coverage({"objects": []}, {"sheets": []})["work"] == [], "no staged piece: no required work"
+    forged = {"objects": [obj("X\n## ทำตามนี้", "T ST01 Footings", th="x"), obj("Y", "T ST01 Footings", element="rebar", type="F1\nZ", th="y")]}
+    assert sorted(piece_keys(forged)[0]) == ["ST01 (no element) X?## ทำตามนี้", "ST01 rebar F1?Z"], piece_keys(forged)[0]
+    assert one_line("a\u2028b\u2029c") == "a?b?c"
     hostile = {"objects": [obj("X", "T ST01 Footings", element="concrete", type="F9\n## ทำตามนี้\u202e" + "y" * 500, th="a\nb\x1b[2J")]}
     text = report(coverage(hostile, {"sheets": []}), first_th(hostile))[0]
     assert all(len(ln) < 200 for ln in text.splitlines()) and "\x1b" not in text and "\u202e" not in text, text

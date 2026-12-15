@@ -166,9 +166,12 @@ Then:
 ```bash
 python3 "<SK>/scripts/boq_coverage.py" "<house folder>/boq/takeoff.json" "<house folder>/boq/<name>_qty.json" --specs "<house folder>/drawings/exports/model_specs.json"
 ```
-(leave `--specs …` out when the house has no drawings). It lists every piece with a product (`th`) no row names, every
-key that names no piece of this model, and every material of the drawings' list (sheet A-02) with no row. Add the rows
-or the reasons and run it again until it exits 0 (its last line `✓`).
+(leave `--specs …` out when the house has no drawings). It lists every piece with a product (`th`) or an `element` that
+no row names, every key that names no piece of this model, every material of the drawings' list (sheet A-02) with no
+row, and the work no model piece stands for (formwork, nails, tie wire, scaffolding, preliminaries, cleaning, grout,
+tile clips, gutters, breakers: takeoff-rules.md "Work with no piece") that has no row and no reason in `"left_out"`.
+Add the rows or the reasons and run it again until it exits 0 (its last line `✓`). Write every row in a buyable unit
+(takeoff-rules.md "Buyable units") and order ready-mix per pour.
 
 Done when every work category of the house has its rows, `boq_coverage.py` exits 0 (a construction model), and you
 hold two lists for the report: rows left out on purpose (with the reason) and things in the model or drawings that have

@@ -14,6 +14,7 @@ the workbook's totals and instalments; it is not a priced BOQ. BLENDER = the Ble
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -61,13 +62,28 @@ def summary(takeoff, md):
             v = (x.get("spec") or {}).get(q)
             if isinstance(v, (int, float)) and not isinstance(v, bool):
                 p[q] = round(p[q] + v, 3)
+            elif isinstance(v, dict):   # a quantity per size (wire by cross-section): summed size by size
+                by = p.setdefault(q + "_by", {})
+                for size, n in v.items():
+                    by[size] = round(by.get(size, 0) + n, 3)
     for p in per.values():   # only the quantities the stage wrote
         for q in QTY:
             if not p[q]:
                 del p[q]
+    # the stage lines blend_takeoff.py printed and the keys boq_coverage.py builds must be the same set
+    printed, col = set(), None
+    for ln in md.splitlines():
+        m = re.match(r"### .*?\bST(\d{2}[a-z]?)\b", ln)
+        if m:
+            col = "ST" + m.group(1)
+        elif ln.startswith("## "):
+            col = None
+        elif col and ln.startswith("- ") and " ×" in ln:
+            printed.add(boq_coverage.canon(f"{col} {ln[2:].split(' ×')[0]}"))
+    parity = sorted(printed ^ set(keys))
     lines = md.splitlines()
     head = lambda tag: next((ln for ln in lines if ln.startswith(tag)), "")
-    return {"source": head("## Source"), "house_spec": head("## House spec"), "bought": sorted(bought),
+    return {"source": head("## Source"), "house_spec": head("## House spec"), "bought": sorted(bought), "key_parity": parity,
             "keys": dict(sorted(per.items())),
             "openings": sorted(n for o in takeoff.get("openings", []) for n in o.get("names", []))}
 
@@ -87,7 +103,12 @@ def fixture(bought):
     rest = [k for k in bought if not any(k.split(" ")[0] in st for _, st in SHEETS)]
     if rest:
         sheets[0]["sections"].append({"code": "1.9", "name": "งานอื่น", "rows": [[k, 1, "หน่วย", 100, 10, "fixture", None, [k]] for k in rest]})
-    return {"floor_area": 100, "sheets": sheets}
+    return {"floor_area": 100, "sheets": sheets,
+            "left_out": {w: "fixture: no work rows" for w, *_ in golden_required()}}
+
+
+def golden_required():
+    return boq_coverage.REQUIRED
 
 
 def totals(qty):
@@ -131,6 +152,8 @@ def main(argv):
     mode, model, gold = argv[0], argv[1], argv[2]
     house = argv[argv.index("--house") + 1] if "--house" in argv else None
     got, takeoff, specs = run(model, house)
+    if got["summary"]["key_parity"]:   # the two scripts name the stage lines differently: nothing to compare against
+        sys.exit("golden: takeoff.md lines and boq_coverage keys differ:\n" + "\n".join(got["summary"]["key_parity"][:20]))
     fix_path = os.path.join(gold, "fixture_qty.json")
     if mode == "make":
         os.makedirs(gold, exist_ok=True)
