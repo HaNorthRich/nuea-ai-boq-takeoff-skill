@@ -49,6 +49,8 @@ def main(argv):
             f.write(DELETE_LAMP)
         subprocess.run([golden.BLENDER, "-b", model, "--factory-startup", "--disable-autoexec", "--python-exit-code", "1",
                         "-t", "1", "-P", script, "--", cut], capture_output=True, text=True, timeout=600, check=True)
+        if golden.spec_of(model, house):   # the same spec beside the cut copy: the lamp is the only difference
+            shutil.copyfile(golden.spec_of(model, house), os.path.join(tmp, "house-spec.json"))
         got, _, _ = golden.run(cut, None)
         m1 = [bool(golden.diff(want["summary"], got["summary"]))]
         exports = os.path.join(house, "drawings", "exports", "exports.json") if house else ""

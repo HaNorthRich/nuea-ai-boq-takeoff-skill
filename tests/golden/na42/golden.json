@@ -1,7 +1,7 @@
 {
  "summary": {
   "source": "## Source: nuea-ai-blender-house construction model, built stage by stage: each stage section below lists its pieces by element and type, with the quantities the stage counted on them (spec) beside what the geometry measures · stages ST00 ST01 ST02 ST03 ST04 ST05 ST06 ST07 ST08 ST09 ST10 ST11 ST12 ST12b ST13 ST14 ST15 ST16 ST17 ST18 · 779 pieces carry a spec · 785 of 795 objects recognised by name",
-  "house_spec": "## House spec: none beside the model (a house begun before 11 Dec 2026, or not built with nuea-ai-blender-house): ask the user for the house's choices",
+  "house_spec": "## House spec: house-spec.json · code NA42 · storeys 1 · roof hip (cpac_tile) · features hip, ledge, cast slab, ground slab, hood, pump, tv, ac · outdoor PORCH · stages declared with no pieces: – · stages with pieces, not declared: –",
   "bought": [
    "ST01 concrete F1",
    "ST01 excavation F1",
@@ -132,10 +132,10 @@
    "ST12 piece EL_WallHoles",
    "ST12 piece HOOD",
    "ST12 piece LP",
+   "ST12 piece PUMP",
    "ST12 piece SO",
    "ST12 piece SW",
    "ST12 piece TV",
-   "ST12 piece WP",
    "ST12 point AC",
    "ST12 point WH",
    "ST12 wire EW1.5",
@@ -814,6 +814,11 @@
     "th": "ตู้คอนซูมเมอร์ CHANG A14 14 ช่อง พร้อมเมน 63A (มีไฟสัญญาณ)",
     "count": 1.0
    },
+   "ST12 piece PUMP": {
+    "n": 1,
+    "th": "เต้ารับคู่กันน้ำมีกราวด์ พร้อมฝาครอบ IP44 สีขาว บนกล่องพักสาย (รุ่นยื…",
+    "count": 1.0
+   },
    "ST12 piece SO": {
     "n": 1,
     "th": "เต้ารับคู่มีกราวด์ CHANG ซีรีส์ Y PCH-904 สีขาว",
@@ -827,11 +832,6 @@
    "ST12 piece TV": {
     "n": 1,
     "th": "เต้ารับโทรทัศน์ CHANG ซีรีส์ Y สีขาว (รุ่นยืนยันกับผู้ใช้)",
-    "count": 1.0
-   },
-   "ST12 piece WP": {
-    "n": 1,
-    "th": "เต้ารับคู่กันน้ำมีกราวด์ พร้อมฝาครอบ IP44 สีขาว บนกล่องพักสาย (รุ่นยื…",
     "count": 1.0
    },
    "ST12 point AC": {

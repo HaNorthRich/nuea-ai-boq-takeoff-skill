@@ -5,7 +5,8 @@ and the same totals, to the satang. For maintainers; never run on a house someon
     python3 tests/golden.py make  <model.blend> <golden dir> [--house <house folder>]   # write the golden, then read it
     python3 tests/golden.py check <model.blend> <golden dir> [--house <house folder>]   # exit 1 on any difference
 
-The model is copied into a temporary folder (with the house's house-spec.json beside it, as in a house folder) and
+The model is copied into a temporary folder (with the house's house-spec.json beside it, else the one beside the model,
+as blend_takeoff.py finds it in a house folder) and
 measured headless by scripts/blend_takeoff.py. The golden holds, per stage line key, the pieces and the quantities the
 stage wrote; the Source and House spec lines; the openings. With --house: what `nuea_state.py model` says (is it the
 drawings' model?) and, when the house has drawings, coverage against the A-02 materials. A fixture quantity file
@@ -31,13 +32,20 @@ import build_boq  # noqa: E402
 import instalments  # noqa: E402
 
 
+def spec_of(model, house=None):
+    """The house spec the take-off of this model reads: the house folder's, else the one beside the model (NA-42's
+    example keeps it in its folder); None when there is none."""
+    folders = ([house] if house else []) + [os.path.dirname(os.path.abspath(model))]
+    return next((p for p in (os.path.join(f, "house-spec.json") for f in folders) if os.path.isfile(p)), None)
+
+
 def take_off(model, house=None):
-    """(takeoff json, takeoff.md text) of a copy of the model, the house's spec beside it."""
+    """(takeoff json, takeoff.md text) of a copy of the model, its house spec beside it."""
     with tempfile.TemporaryDirectory() as tmp:
         copy = os.path.join(tmp, "model.blend")
         shutil.copyfile(model, copy)
-        if house and os.path.isfile(os.path.join(house, "house-spec.json")):
-            shutil.copyfile(os.path.join(house, "house-spec.json"), os.path.join(tmp, "house-spec.json"))
+        if spec_of(model, house):
+            shutil.copyfile(spec_of(model, house), os.path.join(tmp, "house-spec.json"))
         out = os.path.join(tmp, "takeoff.json")
         done = subprocess.run([BLENDER, "-b", copy, "--factory-startup", "--disable-autoexec", "--python-exit-code", "1",
                                "-t", "1", "-P", os.path.join(SCRIPTS, "blend_takeoff.py"), "--", "--out", out],

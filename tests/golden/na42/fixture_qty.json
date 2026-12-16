@@ -2338,6 +2338,18 @@
        ]
       ],
       [
+       "ST12 piece PUMP",
+       1,
+       "หน่วย",
+       100,
+       10,
+       "fixture",
+       null,
+       [
+        "ST12 piece PUMP"
+       ]
+      ],
+      [
        "ST12 piece SO",
        1,
        "หน่วย",
@@ -2371,18 +2383,6 @@
        null,
        [
         "ST12 piece TV"
-       ]
-      ],
-      [
-       "ST12 piece WP",
-       1,
-       "หน่วย",
-       100,
-       10,
-       "fixture",
-       null,
-       [
-        "ST12 piece WP"
        ]
       ],
       [
