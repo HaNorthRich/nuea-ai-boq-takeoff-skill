@@ -26,12 +26,18 @@ and its source: `"ฐาน 14 ชิ้น × 1.00×1.00×0.30 = 4.2 → 4.5"` 
 - Merge rows of the same product before rounding (adhesive, paint, hinges named by several stages): one row, all keys,
   but only rows paid in the same instalment (`SKILL.md` step 6b places a row by the last stage its keys name). The
   same product in two instalments stays two rows, each rounded up on its own: merged, the earlier work would be
-  paid only with the later one.
+  paid only with the later one. One exception: a material bought whole once for the house (a mesh roll, a truck of
+  sand) is rounded once: one row naming every key, with `ซื้อครั้งเดียว` in its label, paid with the
+  **first** stage its keys name (it is delivered for the first use). Three mesh rows of one roll each, for 65 m²
+  of a 100 m² roll, would buy two rolls too many.
 - Rebar sold in 10 m bars: `ceil(m × factor / 10)`; factor 1.10 main bars (laps), 1.05 mats and offcuts. Stirrups:
   count `(L / s + 1)` × stirrup length (0.20×0.40 beam ≈ 1.06 m, 0.20×0.20 column ≈ 0.75 m). Modelled rebar
   (`members`, or a stage line's `length`): `bar≈6mm` = RB6, `≈12mm` = DB12; the length is the bars as modelled,
-  hooks included. Bars modelled no longer than the 10 m stock: × 1.05 (offcuts). Runs longer than the stock need
-  laps the model does not draw: × 1.10.
+  hooks included. The longest modelled piece (its largest dimension in `takeoff.json`) decides the factor: no
+  longer than half the stock (5 m), two or more pieces come out of one bar: × 1.05 (offcuts); longer, each piece
+  leaves the rest of its stock bar as offcut (8.1 m from 10 m wastes 1.9 m): × 1.10 and `⚠ ตรวจแผนตัดเหล็ก`, since
+  a real cut plan needs each bar's length, which `takeoff.md` does not list. Runs longer than the stock need laps
+  the model does not draw: × 1.10 as well.
 - A spec word other than `count`, `length` and `area` (`form`, `grout_kg`, `adh_bags`, `kg`, `buckets`) is shared by
   the pieces of the line, so it is a figure **per piece**: × the line's `×n`. Check it against `measured` (C1 `form`
   2.475 × 12 pieces = 29.7 ≈ `area.side` 29.76).
@@ -54,7 +60,8 @@ rows: the material in packs and the labour in m² (the material row's labour emp
 | boards (gypsum, cement, fibre) | sheets = area ÷ sheet area × 1.05, not the spec's piece count | m² |
 | wire THW ≤ 4 mm² | 100 m rolls, from the route length the spec gives (its drops included, no extra); larger sizes by the metre | m |
 | screws, clips, rivets | pieces (`ตัว`) in step 3; step 4 turns the row into boxes or packs of the product chosen and rewrites its quantity, unit and note | — |
-| wire mesh | sheets or rolls: area × 1.10 (laps) ÷ the area of one, rounded up; never m² | m² |
+| wire mesh | m² (area × 1.10 for laps) in step 3; step 4 turns it into whole sheets or rolls of the product chosen, one row for the house (`ซื้อครั้งเดียว`) | m² |
+| fill (`ดินถม`) | the model's compacted volume × 1.25 for loose soil bought by the truck, `⚠ ค่าเผื่อยุบตัว ปรับตามดินจริง` | m³ |
 | steel and aluminium sections | 6 m sticks (or the stated length) | kg or m |
 
 ## Work with no piece

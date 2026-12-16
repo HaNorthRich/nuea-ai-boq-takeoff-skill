@@ -22,13 +22,17 @@ Rungs 2 to 4 price the row, they never change it: the row's label keeps what the
 the note says what the priced product differs in. A structural size is never chosen here.
 
 The first rung that gives a price is the row's price, even when a later rung would come out cheaper or closer.
-One exception: a row that a kit covers (rung 4) gives up its own rung 1 to 3 price, so the kit is not counted twice.
+Two exceptions: a row that a kit covers (rung 4) gives up its own rung 1 to 3 price, so the kit is not counted twice;
+and the two rung 6 cases with no `⚠` (a store product silent on the size, or off by site work only) come before
+rung 5, because the row's own kind of thing from the store is closer than a contractor's budget line.
 Two people pricing the same house must reach the same figure: where several answers are possible, the rules
 below pick one, and the note says which rule was used.
 
 ## Before choosing: what the search shows
 
-- **The list is the first 20 products.** It holds no product of the row's kind, or none of its size or rating →
+- **The list is the products on the search page** (the extractor's `of`, up to about 48; without a filter it returns
+  the first 20). With a filter every hit is a candidate: run it again with `NUEA_FROM` until `from` + 7 reaches `hits`.
+  It holds no product of the row's kind, or none of its size or rating →
   search once more with a narrower term: the kind plus the size, rating or brand (`RCBO 16A`, `ดาวน์ไลท์ 20W`).
   Two terms per kind of material at most. Only then is the store without it. A term of `search_terms.csv` with
   `<…>` in it is searched once for each value the rows state (four wire sizes: four searches), and each filled
@@ -63,7 +67,10 @@ below pick one, and the note says which rule was used.
 
 ## Choosing among several products (every rung)
 
-Keep the products that match everything the row states. Something the row does not state (colour, finish, number
+Keep the products that match everything the row states. A product the page marks out of stock (`หมดชั่วคราว`, the
+extractor's last field) is a candidate only when no product in stock is left, and its note says `หมดชั่วคราว`.
+When rule 3 below finds the middle, products whose names differ only in colour count as one, so a range sold in nine
+colours does not pull the middle toward itself: the one kept is the colour the row names, else the lowest code. Something the row does not state (colour, finish, number
 of poles, hollow or solid) is not a filter, and a colour is never one even when the row names it: it only orders
 the choice (rule 2 below), and the note says the colour of the product priced when it is another; a size or a rating is never left unfiltered (the two bullets above): a product whose name is silent on the size, or that differs only in work a tradesman does on site, is out of rungs 1 to 3 and may price the row on rung 6.
 A name that is silent on something the row states other than a size or a rating (a material, a glass, a way of
@@ -79,7 +86,7 @@ alone is left. Where products of the brand the row names are left, keep only tho
 4. still tied → the lowest product code.
 
 Then hold the choice against the backup form: a line of `backup_prices.csv` that fits the row by `SOURCE.md` and
-the product chosen costs more than twice that line's price in the row's unit → the search's first 20 products may be
+the product chosen costs more than twice that line's price in the row's unit → the search's products may be
 the dear end of the range (premium tanks, brass rails). Search the second term if the kind has not used it, and
 choose again among the products of both searches; still more than twice → keep it, with `⚠ ความมั่นใจต่ำ:
 แพงกว่าฟอร์มสำรอง <the line's price> เกิน 2 เท่า`. The form never prices a row the store prices: it only flags.
@@ -108,7 +115,7 @@ figure). A name that is silent on the rating is not an equivalent.
   plates) take one brand, one series and one way of mounting (plug-in or DIN rail) where the store has it.
   Whether the parts fit each other is not checked here: the note says the electrician chooses a matching set.
   The names show parts that do not go together, or do not say → `⚠ ความมั่นใจต่ำ` and `อาจใช้ร่วมกันไม่ได้`.
-- An out-of-stock product whose price is shown may be used; the note says it was out of stock.
+- An out-of-stock product whose price is shown is used only when no product in stock fits; the note says it was out of stock.
 
 Note: `ราคาเทียบเท่า: <brand, model, size> ไทวัสดุ #<code> <price>/<unit> (<d/m/yy seen>) · ต่างจากแบบ: <what differs>`.
 A price on promotion on rung 2 or 3 is written as on a store row: `ไทวัสดุ #<code> <price>/<unit> (<d/m/yy seen>,
@@ -198,7 +205,9 @@ promotion goes in at the price shown: `<part> ไทวัสดุ #<code> <pri
 
 ## 5 · ราคาสำรอง
 
-The backup price form, by the rules in `SOURCE.md`. A row that is not a store product in the row's unit
+First, the two rung 6 cases with no `⚠`: a store product of the row's kind that rungs 1 to 3 ruled out only because
+its name is silent on a size the row states, or because it differs only in work a tradesman does on site, prices the
+row (written as rung 6 gives it), and the form is not used. Then the backup price form, by the rules in `SOURCE.md`. A row that is not a store product in the row's unit
 (ready-mixed concrete, a site mix, a lump sum) starts here.
 
 ## 6 · ราคาประมาณ
@@ -217,7 +226,7 @@ applies:
    - its name is silent on a rating the row states → its price, with `ชื่อสินค้าไม่ยืนยัน <the rating>`;
    - its name states no size where the row states one (a WC that does not give its rough-in, a basin with no
      dimensions), and it is the row's kind of thing in every other way → its price, with `ชื่อสินค้าไม่ระบุ <the
-     size>`, no `⚠ ความมั่นใจต่ำ`;
+     size>`, no `⚠ ความมั่นใจต่ำ`; this case and the next come before rung 5;
    - it differs from the row only in work a tradesman does on site to the same product (a door not drilled for a
      knob, a board not cut to length) → its price, with `ต่างจากแบบ: <what> (ช่างทำหน้างาน)`, no `⚠ ความมั่นใจต่ำ`;
    - its name states another coating or surface finish than the row (a galvanised purlin for an aluzinc one; not

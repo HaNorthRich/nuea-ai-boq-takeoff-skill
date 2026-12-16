@@ -21,6 +21,7 @@ from types import SimpleNamespace
 from decimal import Decimal, ROUND_HALF_UP
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # python3 -I leaves the script's folder off the path
+import boq_coverage
 import card
 import instalments
 sys.path.pop(0)   # later imports (copy, openpyxl) must not look in this folder first
@@ -30,6 +31,7 @@ NAVY, GREEN, SAND, MINT, INK, GREY, AMBER, MUTED = "#1D1D1F", "#1D1D1F", "#ECECE
 YELLOW, OK, INPUT = "#FFD60A", "#1F7A4D", "#FFF4C2"   # accent · a passed check · a cell the user may change
 BACKUP = "ราคาสำรอง"   # in a priced row's note: the price is from prices/backup_prices.csv, not from a store
 ASK = "สืบราคาจากร้านค้าเอง"   # in a row's note: no store searched sells it → the empty price cell is highlighted
+ASK_LAB = "ถามผู้รับเหมา"   # in a row's note: the labour list has no line for its work → the empty labour cell is highlighted
 # (words in a priced row's note, the ที่มาราคา column's word, what it means). The first match wins: the user's own
 # price, then the least sure source, so a note that also names the store product it was worked out from is not "ร้าน"
 SOURCES = (("ราคาของผู้ใช้", "ผู้ใช้", "ราคาที่ผู้ใช้ให้มาเอง"),
@@ -103,8 +105,9 @@ def _texts(x):
             yield from _texts(v)
 
 
-def check(d):
-    """Refuse a quantity file that would build a wrong workbook. Returns the number of item rows."""
+def check(d, units=True):
+    """Refuse a quantity file that would build a wrong workbook. Returns the number of item rows. units=False (--blank,
+    a form with no quantities to buy) leaves out the buyable-unit check."""
     bad = lambda msg: ValueError(msg)
     if not isinstance(d, dict) or not isinstance(d.get("sheets"), list) or len(d["sheets"]) != 4:
         raise bad("ต้องมี 4 หมวดงานใน sheets (สรุปราคามี 4 แถวหมวด)")
@@ -177,6 +180,9 @@ def check(d):
         if lab.startswith("คอนกรีต") and "ผสมเอง" not in lab and u == "ลบ.ม." and q is not None and abs(q * 2 - round(q * 2)) > 1e-9:
             raise bad(f"คอนกรีตผสมเสร็จสั่งเป็นขั้น 0.5 ลบ.ม.: {where} = {q}")
         n += 1
+    units = boq_coverage.unbuyable(d) if units else []   # step 4 turns pieces and m² into the packs, sheets and rolls sold (takeoff-rules.md)
+    if units:
+        raise bad("แถวที่ซื้อจริงไม่ได้ตามที่เขียน แปลงเป็นแพ็ก แผ่น หรือม้วนของสินค้าที่เลือกก่อน: " + " · ".join(units[:5]))
     return n
 
 
@@ -198,6 +204,31 @@ def promotions(d, least=20):
          and "ไทวัสดุ #" in (note or "") and OLD_RULE not in (note or "")
          and max((float(x) for x in PROMO.findall(note or "")), default=0) >= least]
     return len(m), sum(m)
+
+
+PART = re.compile(r"ไทวัสดุ #\d+ ([\d,]+(?:\.\d+)?)(?:/[^\s()+]+)?(?: \(([^()]*)\))?")   # a product, its price, its (day, cut) if any
+
+
+def promotion_rise(d):
+    """Baht the material total would rise by if every store promotion in the notes ended. One product in the note:
+    q·price·x/(100 − x). A set built up from parts (ราคาประกอบ, several products in the note): each part's own cut on its
+    own price, so a 50% part beside an uncut one does not lift the whole set."""
+    total = 0.0
+    for _, _, (lab, q, u, e, g, note, sup) in rows_of(d):
+        if q is None or e is None or sup == CUSTOMER or "ไทวัสดุ #" not in (note or "") or OLD_RULE in (note or ""):
+            continue
+        parts = [(float(p.replace(",", "")), max((float(v) for v in PROMO.findall(b)), default=0)) for p, b in PART.findall(note)]
+        if "ราคาประกอบ" in note and parts:   # a part with no bracket, or no ลด in it, was not cut
+            total += q * sum(p * x / (100 - x) for p, x in parts if 0 < x < 100)
+        else:
+            x = max((float(v) for v in PROMO.findall(note)), default=0)
+            total += q * e * x / (100 - x) if 0 < x < 100 else 0
+    return r2(total)
+
+
+def labour_ask(d):
+    """Labels of the rows whose labour the user must ask a builder for (the cell stays empty and is highlighted)."""
+    return [lab for _, _, (lab, q, u, e, g, note, sup) in rows_of(d) if q is not None and g is None and ASK_LAB in (note or "")]
 
 
 def old_rule(d):
@@ -365,6 +396,8 @@ def ops(d, blank=False, numbers=False, pay=True):
                     warn.append(f"J{r}")
                 if q is not None and e is None and ASK in (note or ""):
                     cmd("home.fillColor", range=f"E{r}", color=YELLOW)
+                if q is not None and g is None and ASK_LAB in (note or ""):
+                    cmd("home.fillColor", range=f"G{r}", color=YELLOW)
                 r += 1
             b = r - 1
             put(f"A{r}", [["", f"รวม {code} {sname}", None, None, None, f"=SUM(F{a}:F{b})", None, f"=SUM(H{a}:H{b})",
@@ -464,6 +497,13 @@ def ops(d, blank=False, numbers=False, pay=True):
     if npr:
         notes.append(f"ราคาวัสดุ {npr} แถว (รวม {spr:,.2f} บาทก่อนค่าดำเนินการ) เป็นราคาที่ร้านลดตั้งแต่ 20% ในวันที่เห็นราคา "
                      "ดูคำว่า ลด ในหมายเหตุของแถว ราคาอาจสูงขึ้นเมื่อหมดโปรโมชัน (นับเมื่อสร้างไฟล์)")
+    rise = 0 if blank else promotion_rise(d)
+    if rise:
+        notes.append(f"ถ้าโปรโมชันทุกรายการในหมายเหตุหมด (ทุกระดับการลด) ค่าวัสดุจะสูงขึ้นราว {rise:,.2f} บาทก่อนค่าดำเนินการ (นับเมื่อสร้างไฟล์)")
+    nla = [] if blank else labour_ask(d)
+    if nla:
+        notes.append(f"ช่องค่าแรงที่ระบายสีเหลือง {len(nla)} ช่อง: บัญชีค่าแรงไม่มีงานนั้น ให้{ASK_LAB}แล้วพิมพ์ลงในช่อง "
+                     "ยอดรวมยังไม่รวมค่าแรงของช่องเหล่านี้ (นับเมื่อสร้างไฟล์)")
     ne, se = (0, 0) if blank else est_labour(d)
     if ne:
         notes.append(f"ค่าแรง {ne} แถว (รวม {se:,.2f} บาทก่อนค่าดำเนินการ) มีคำว่า {LAB_EST} ในหมายเหตุ: บัญชีค่าแรงที่มากับ Skill ไม่มีงานนั้น "
@@ -982,6 +1022,24 @@ def selftest():
         row("ร้านประจำ", 1, "ชุด", 100, None, "ราคาของผู้ใช้ (ร้านประจำลด 25%)")]}]}] + promo["sheets"][1:]}
     assert promotions(old) == (0, 0) and old_rule(old) == ["DB12"], (promotions(old), old_rule(old))   # 1.7.x rows: re-price, not a promotion
     assert heavy([0.197, 0.143, 0.053, 0.116, 0.096, 0.11, 0.286]) == [(7, 0.286)] and heavy([0.2] * 5) == []
+    mesh = ["ST04 mesh GF1", "ST11 mesh ST1", "ST19 mesh FR_ST"]   # bought once: paid with the first stage, else the last
+    assert instalments.row_stage(0, "x", "ไวร์เมช ม้วน 2×50 ม. (ซื้อครั้งเดียว)", mesh) == (1, "") and instalments.row_stage(0, "x", "ไวร์เมช", mesh) == (7, "")
+    assert promotion_rise(promo) == r2(1660 * 50 / 50 + 2 * 98.75 * 13 / 87), promotion_rise(promo)   # every cut, not only 20% or more
+    kit_row = one(row("ชุด", 1, "ชุด", 10000, None, "ราคาประกอบ: ไทวัสดุ #1 1000/ตัว (16/12/69, ลด 50%) + ไทวัสดุ #2 9000/ตัว (16/12/69) (16/12/69)"))
+    assert promotion_rise(kit_row) == 1000.0, promotion_rise(kit_row)   # each part's own cut on its own price
+    ladder = one(row("ชุด", 1, "ชุด", 10000, None, "ราคาประกอบ: ตัวถัง ไทวัสดุ #2 9000 + ฝา ไทวัสดุ #1 1000 (ลด 50%) (16/12/69)"))
+    assert promotion_rise(ladder) == 1000.0, promotion_rise(ladder)   # the note as LADDER.md rung 4 writes it
+    check(one(row("ค่าแรงวางไวร์เมช", 72, "ตร.ม.", None, 25, "")))   # the crew's m² is not a purchase
+    check(one(row("ไวร์เมช 4 มม.", 62.8, "ตร.ม.", None, None, "")), units=False)   # --blank: a form, nothing to buy yet
+    la = one(row("ถังเก็บน้ำ", 1, "ถัง", 8090, None, "ไทวัสดุ #1 8090/ถัง (16/12/69) · ⚠ ค่าแรง: บัญชี ว480 ไม่มีงานนี้ " + ASK_LAB))
+    assert labour_ask(la) == ["ถังเก็บน้ำ"] and any(c == "home.fillColor" and q["range"].startswith("G") and q["color"] == YELLOW for c, q in ops(la))
+    assert any("ช่องค่าแรงที่ระบายสีเหลือง 1 ช่อง" in v[0] for v in at(ops(la), "หมายเหตุ")["values"])
+    for bad_units in (row("สกรู", 2.5, "กล่อง", 1, None, ""), row("ไวร์เมช 4 มม.", 62.8, "ตร.ม.", 1, None, "")):
+        try:
+            check(one(bad_units))
+            raise AssertionError(f"build_boq took {bad_units[0]} as written")
+        except ValueError as err:
+            assert "ซื้อจริงไม่ได้" in str(err) or "หน่วยนับ" in str(err), err
     assert any("ลดตั้งแต่ 20%" in v[0] and "1 แถว" in v[0] for v in at(ops(promo), "หมายเหตุ")["values"])
     # no price: the card's count is the rows with nothing priced plus the shop-to-ask rows that carry labour
     np = one(row("ก", 1, "ชุด", None, 50, "⚠ ไทวัสดุไม่มี " + ASK))
@@ -1052,7 +1110,7 @@ def main(argv):
     try:
         with open(src, encoding="utf-8") as fh:
             d = json.load(fh)
-        n = check(d)
+        n = check(d, units=not blank)
         # a quoted Thai name would still be dropped by Numbers, and its totals would go to 0 while the checks pass
         quoted = [s["name"] for s in d["sheets"] if numbers and sheet_ref(s["name"], True).startswith("'")]
         if quoted:
@@ -1076,7 +1134,8 @@ def main(argv):
         print(f"rows {n} · no price {len(no_price(d))} (การ์ด: ยังไม่รวม; = nothing priced {len(unpriced(d))} + ask a shop with labour "
               f"{len(no_price(d)) - len(unpriced(d))}) · ask a shop {len(to_ask(d))} · backup prices {from_backup(d)[0]} ({from_backup(d)[1]:,.2f} บาท)"
               f" · labour estimates {est_labour(d)[0]} ({est_labour(d)[1]:,.2f} บาท)"
-              f" · promotions ≥20% {promotions(d)[0]} ({promotions(d)[1]:,.2f} บาท)")
+              f" · promotions ≥20% {promotions(d)[0]} ({promotions(d)[1]:,.2f} บาท) · if every promotion ended +{promotion_rise(d):,.2f}"
+              f" · labour to ask {len(labour_ask(d))}")
         if old_rule(d):
             print(f"  ⚠ {len(old_rule(d))} แถวยังคิดราคาปกติตามกฎของ 1.7.x (หมายเหตุมี '{OLD_RULE}'): ตั้งราคาใหม่เป็นราคา 'เหลือ' "
                   "ที่หมายเหตุบอก (แปลงหน่วยแบบเดิม) แล้วเขียนหมายเหตุเป็น 'ลด <x>%' ก่อนใช้ยอดรวม")

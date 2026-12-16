@@ -109,14 +109,45 @@ def unbuyable(qty):
             for r in sec.get("rows", []):
                 lab, q, u = (list(r) + [None] * 3)[:3]
                 unit = (str(u or "").split() or [""])[0]   # "ถุง (50 กก.)" is counted in ถุง
-                if not isinstance(q, (int, float)) or isinstance(q, bool):
-                    continue
+                if not isinstance(q, (int, float)) or isinstance(q, bool) or re.match(r"\s*ค่าแรง", str(lab)):
+                    continue   # a labour row is in the unit the crew works in (m² of mesh laid), not one that is bought
                 why = ("หน่วยนับต้องเป็นจำนวนเต็ม" if unit in COUNTED and abs(q - round(q)) > 1e-9 else
                        "ไวร์เมชขายเป็นแผ่นหรือม้วน" if "ไวร์เมช" in str(lab) and unit in AREA else "")
                 if why:
                     where = " ".join(x for x in (safe(sec.get("code", ""), 10), safe(lab, 60)) if x)
                     out.append(f"{where}: {q:g} {safe(unit, 10)} — {why}")
     return out
+
+
+def area_gaps(takeoff, tol=0.10):
+    """Warnings when the wall finishes disagree: the painted wall area against plaster less the wall tiles (columns
+    and reveals are plastered and painted alike). A piece's area is its spec `area`, else half its measured side
+    (a thin layer has two faces). Wall pieces are those whose side area is larger than their top; primer and finish
+    coats paint the same surface, so the larger of the two sums counts. Warnings only: the specs are the stage's."""
+    plaster = tiles = 0.0
+    paint = {"primer": 0.0, "finish": 0.0}
+    for x in takeoff.get("objects", []):
+        if not STAGE.search(x.get("col") or ""):
+            continue
+        s, a = x.get("spec") or {}, x.get("area") or {}
+        side, up = a.get("side") or 0, a.get("up") or 0
+        val = s.get("area") if isinstance(s.get("area"), (int, float)) else side / 2
+        th = str(s.get("th", ""))
+        if side <= up:   # floors, ceilings, stair treads and soffits are not walls
+            continue
+        if s.get("element") == "plaster":
+            plaster += val
+        elif s.get("element") == "paint" and not any(w in th for w in ("กันสนิม", "เหล็ก")):   # steel is painted, not plastered
+            paint["primer" if "รองพื้น" in th else "finish"] += val
+        elif s.get("element") == "tile":
+            tiles += val
+    walls = max(paint.values())
+    if not plaster or not walls:
+        return []
+    if plaster <= tiles:
+        return [f"wall tiles {tiles:.2f} m² cover all the plaster {plaster:.2f} m², yet walls are painted {walls:.2f} m²"]
+    gap = walls / (plaster - tiles) - 1
+    return [f"wall paint {walls:.2f} m² vs plaster − wall tiles {plaster - tiles:.2f} m² ({gap:+.0%})"] if abs(gap) > tol else []
 
 
 def one_line(text):
@@ -159,7 +190,7 @@ def coverage(takeoff, qty, specs=None):
     done = set(rows) | set(ex)
     out = {"pieces": len(bought), "by_rows": len(bought & set(rows)), "excluded": len(bought & set(ex) - set(rows)),
            "uncovered": sorted(bought - done), "unknown": sorted(done - set(keys)),
-           "work": required(takeoff, qty) if keys else [], "units": unbuyable(qty)}
+           "work": required(takeoff, qty) if keys else [], "units": unbuyable(qty), "areas": area_gaps(takeoff)}
     if specs is not None:
         key_of = {n: k for k, names in keys.items() for n in names}
         groups, missing, outside = 0, [], 0
@@ -186,8 +217,9 @@ def report(c, th=None):
                      f"{len(a['uncovered'])} · groups with no take-off piece {a['outside']}")
         lines += [f"  ✗ A-02 material with no row: {safe(m, 160)}" for m in a["uncovered"]]
     lines += [f"  ✗ no row for {w} (work no model piece stands for): add the row, or a reason in \"left_out\"" for w in c.get("work", [])]
-    lines += [f"  ✗ cannot be bought as written: {u}" for u in c.get("units", [])]
-    bad = c["uncovered"] or c["unknown"] or c.get("a02", {}).get("uncovered") or c.get("work") or c.get("units")
+    lines += [f"  ⚠ to turn into packs, sheets or rolls in step 4 (build_boq.py refuses it as written): {u}" for u in c.get("units", [])]
+    lines += [f"  ⚠ areas disagree: {a} (references/takeoff-rules.md \"Before you call it done\")" for a in c.get("areas", [])]
+    bad = c["uncovered"] or c["unknown"] or c.get("a02", {}).get("uncovered") or c.get("work")
     lines.append("✗ not covered: add rows or reasons, then run again" if bad else "✓ every piece and material is counted")
     return "\n".join(lines), bool(bad)
 
@@ -267,8 +299,26 @@ def selftest():
                                                    ["สีภายนอก", 7.5, "แกลลอน", 1, None, ""], ["ปูน", 2.5, "ถุง (50 กก.)", 1, None, ""],
                                                    ["ไวร์เมช บันได", 1.1, "m²", 1, None, ""]]
     c = coverage(takeoff, units)
-    assert [u.split(":")[0] for u in c["units"]] == ["สกรู", "ไวร์เมช 4 มม.", "ปูน", "ไวร์เมช บันได"] and report(c)[1], c["units"]
-    assert "✗ cannot be bought as written: สกรู: 2.5 กล่อง" in report(c)[0]
+    assert [u.split(":")[0] for u in c["units"]] == ["สกรู", "ไวร์เมช 4 มม.", "ปูน", "ไวร์เมช บันได"] and not report(c)[1], c["units"]
+    assert "⚠ to turn into packs, sheets or rolls in step 4 (build_boq.py refuses it as written): สกรู: 2.5 กล่อง" in report(c)[0]
+    # areas: wall paint against plaster less wall tiles, primer and finish counted once; ceilings and floors left out
+    walls = {"objects": [obj("PL", "T ST06 Walls", element="plaster", type="PL1", th="ฉาบ") | {"area": {"side": 400, "up": 2}},
+                         obj("PR", "T ST09 Paint", element="paint", type="PR1", th="สีรองพื้น", area=150) | {"area": {"side": 300}},
+                         obj("PC", "T ST10 Paint", element="paint", type="PC1", th="สีทาภายใน", area=150) | {"area": {"side": 300}},
+                         obj("CE", "T ST10 Paint", element="paint", type="PC4", th="สีทาฝ้า", area=45) | {"area": {"up": 45}},
+                         obj("TL", "T ST11 Tiles", element="tile", type="P2", th="กระเบื้องผนัง", area=20) | {"area": {"side": 40, "up": 1}}]}
+    assert area_gaps(walls) == ["wall paint 150.00 m² vs plaster − wall tiles 180.00 m² (-17%)"], area_gaps(walls)
+    walls["objects"][1]["spec"]["area"] = walls["objects"][2]["spec"]["area"] = 175
+    assert area_gaps(walls) == [] and area_gaps({"objects": []}) == []
+    walls["objects"] += [obj("ST", "T ST11 Steps", element="plaster", type="PL4", th="ฉาบขั้นบันได", area=30) | {"area": {"up": 30, "side": 4}},
+                         obj("RP", "T ST19 Front", element="paint", type="FR_P2", th="รองพื้นกันสนิม + สีน้ำมันดำ", area=60) | {"area": {"side": 120}}]
+    assert area_gaps(walls) == [], "a stair's plaster and steel paint do not move the wall check"
+    tiled = {"objects": [obj("PL", "T ST06 Walls", element="plaster", type="PL1", th="ฉาบ", area=20) | {"area": {"side": 40}},
+                         obj("TL", "T ST11 Tiles", element="tile", type="P2", th="กระเบื้องผนัง", area=25) | {"area": {"side": 50}},
+                         obj("PC", "T ST10 Paint", element="paint", type="PC1", th="สีทาภายใน", area=10) | {"area": {"side": 20}}]}
+    assert area_gaps(tiled) and area_gaps(tiled)[0].startswith("wall tiles 25.00"), area_gaps(tiled)
+    labour = {"sheets": [{"sections": [{"code": "1.5", "rows": [["ค่าแรงวางไวร์เมช", 72, "ตร.ม.", None, 25, ""], ["ไวร์เมช 4 มม.", 72, "ตร.ม.", None, None, ""]]}]}]}
+    assert [u.split(":")[0] for u in unbuyable(labour)] == ["1.5 ไวร์เมช 4 มม."], unbuyable(labour)   # the crew's m² is not a purchase
     tiles = {"objects": takeoff["objects"] + [obj("TL_FL1", "T ST11 Tiles", element="tile", type="FL1", th="กระเบื้อง")]}
     assert "ยาแนวกระเบื้อง" in coverage(tiles, framed)["work"]
     sealant = json.loads(json.dumps(framed))   # a ceiling sealant row is not tile grout

@@ -1222,7 +1222,7 @@
    "UN_W4_B1_Frame"
   ]
  },
- "coverage": "pieces that need a row (a product or an element): 209 · counted by rows 209 · excluded with a reason 0 · uncovered 0\n✓ every piece and material is counted",
+ "coverage": "pieces that need a row (a product or an element): 209 · counted by rows 209 · excluded with a reason 0 · uncovered 0\n  ⚠ areas disagree: wall paint 159.98 m² vs plaster − wall tiles 211.09 m² (-24%) (references/takeoff-rules.md \"Before you call it done\")\n✓ every piece and material is counted",
  "totals": {
   "total": 28289.2,
   "subtotal": 22990.0,

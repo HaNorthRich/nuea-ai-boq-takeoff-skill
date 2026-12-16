@@ -24,15 +24,23 @@ assert.ok(Array.isArray(plain) && plain.length === 20, 'no filter: the first 20 
 window.NUEA_FILTER = 'อ่างล้างหน้า 40X32';   // case, spaces and × aside
 const p1 = JSON.parse(eval(src));
 assert.strictEqual(window.NUEA_FILTER, undefined, 'the filter is cleared after one run');
-assert.deepStrictEqual([p1.of, p1.hits, p1.from, p1.rows.length], [25, 24, 0, 8]);
+assert.deepStrictEqual([p1.of, p1.hits, p1.from, p1.rows.length], [25, 24, 0, 7]);
 assert.ok(JSON.stringify(p1).length < 1000, `a full page of long names with bulk tiers fits: ${JSON.stringify(p1).length}`);
-assert.ok(p1.rows.every(r => r[1].length <= 60), 'names cut to 60');
+assert.ok(p1.rows.every(r => r[1].length <= 64), 'long names keep head and tail, 64 letters at most');
+assert.ok(p1.rows.every(r => /ซม\. สีขาว \d+$/.test(r[1])), 'the tail (size, colour, pack) survives');
 assert.ok(p1.rows.some(r => typeof r[5] === 'string' && /^10@\d+\/\d+$/.test(r[5])), 'bulk tier as qty@price/single');
 
-window.NUEA_FILTER = 'อ่างล้างหน้า'; window.NUEA_FROM = 16;
+window.NUEA_FILTER = 'อ่างล้างหน้า'; window.NUEA_FROM = 14;
 const p3 = JSON.parse(eval(src));
-assert.deepStrictEqual([p3.from, p3.rows.length, p3.rows[0][0]], [16, 8, '60400016']);
+assert.deepStrictEqual([p3.from, p3.rows.length, p3.rows[0][0]], [14, 7, '60400014']);
 assert.strictEqual(window.NUEA_FROM, undefined, 'the page start is cleared too');
+
+// a word past the 64 letters shown, even past 120, still matches: the filter reads the full name
+links.push(card(98, 'กล่องพักสายไฟ ' + 'ก'.repeat(130) + ' รุ่นพิเศษ แพ็ก 10 ชิ้น', null, 90));
+window.NUEA_FILTER = 'รุ่นพิเศษ';
+const deep = JSON.parse(eval(src));
+assert.deepStrictEqual([deep.hits, deep.rows[0][0]], [1, '60400098']);
+assert.ok(deep.rows[0][1].length <= 64 && deep.rows[0][1].endsWith('แพ็ก 10 ชิ้น'), deep.rows[0][1]);
 
 window.NUEA_FILTER = 'ก๊อก';
 const f = JSON.parse(eval(src));

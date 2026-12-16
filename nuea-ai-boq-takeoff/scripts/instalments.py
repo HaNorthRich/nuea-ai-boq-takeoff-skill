@@ -146,9 +146,13 @@ def is_wall(sheet_no, section):
     return sheet_no == 1 and "ผนัง" in section
 
 
-def keys_stage(keys):
+ONCE = "ซื้อครั้งเดียว"   # in a row's label: a material bought whole once for the house, paid with its first stage
+
+
+def keys_stage(keys, first=False):
     """The instalment a row's piece keys give, or None (no keys, or a stage BY_STAGE does not list). A row whose pieces
-    span instalments is paid with the last of them: its work is done when all its pieces are."""
+    span instalments is paid with the last of them: its work is done when all its pieces are. first: the earliest
+    instead, for a material bought once and delivered for its first use (ONCE)."""
     ns = []
     for key in keys or ():
         stage, _, rest = key.partition(" ")
@@ -158,7 +162,7 @@ def keys_stage(keys):
         if n is None:
             return None
         ns.append(n)
-    return max(ns) if ns else None
+    return (min(ns) if first else max(ns)) if ns else None
 
 
 WIRE = ("สายไฟ", "สายนำสัญญาณ", "สายเคเบิล")   # wire a conduit stage holds is pulled last, paid with the points (7)
@@ -166,7 +170,7 @@ WIRE = ("สายไฟ", "สายนำสัญญาณ", "สายเค
 
 def row_stage(sheet_no, section, label, keys):
     """(instalment, warning) of one BOQ row: its pieces' stage when it names them, else the word rules."""
-    n = keys_stage(keys)
+    n = keys_stage(keys, first=ONCE in str(label))
     lab = re.sub(r"^\s*ค่าแรง(งาน)?\s*(เดิน|ร้อย)?\s*", "", str(label))   # the wire's own labour row too
     if n == 4 and keys and all(k.startswith("ST12b ") for k in keys) and lab.startswith(WIRE):
         n = 7

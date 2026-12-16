@@ -52,6 +52,10 @@ One JSON file per house. `build_boq.py` reads it, checks it, and builds the work
 - A row labelled `คอนกรีต…` in `ลบ.ม.` is ready-mix: quantity in steps of 0.5.
   A site-mix row (`ผสมเอง` in its label) is under 0.5, or holds several pours each under 0.5 with
   `<n> ครั้ง ใหญ่สุด <m³>` in its note.
+- A quantity in a counted unit (ถุง, กล่อง, เส้น, ชุด …) is whole, and wire mesh is never in m²: step 4 turns pieces and
+  m² into the packs, sheets and rolls of the product chosen (`boq_coverage.py` warns in step 3).
+- `ซื้อครั้งเดียว` in a label: the row is a material bought whole once for the house; the instalment tab pays it with the
+  first stage its keys name.
 - `ผู้จัดหา` is `"ลูกค้า"` or absent. Such a row shows `(ลูกค้าจัดหา)`: its material value stays out of the total and is
   summed apart; its labour, if the row has one, still counts.
 - `หมายเหตุ` holds the arithmetic and the source of the quantity (`"14 หลุม × 0.30 = 4.2 → 4.5"`, `"แบบ S-02"`).

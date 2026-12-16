@@ -173,7 +173,8 @@ python3 "<SK>/scripts/boq_coverage.py" "<house folder>/boq/takeoff.json" "<house
 no row names, every key that names no piece of this model, every material of the drawings' list (sheet A-02) with no
 row, and the work no model piece stands for (formwork, nails, tie wire, concrete delivery, scaffolding, preliminaries,
 cleaning, grout, tile clips, gutters, breakers: takeoff-rules.md "Work with no piece") that has no row and no reason
-in `"left_out"`, and the rows no one can buy as written (a fraction of a counted unit, wire mesh in m²).
+in `"left_out"`. It also warns, without failing, of the rows step 4 must turn into packs, sheets or rolls (a fraction
+of a counted unit, wire mesh in m²: `build_boq.py` refuses them as written) and of wall finishes whose areas disagree.
 Add the rows or the reasons and run it again until it exits 0 (its last line `✓`). Write every row in a buyable unit
 (takeoff-rules.md "Buyable units") and order ready-mix per pour. Then compare the areas as takeoff-rules.md "Before
 you call it done" says (brick, plaster and paint must agree) and put any gap in the report.
@@ -224,15 +225,22 @@ Ask where the prices come from, offering these three:
      part; a term with `<…>`: once per value the rows state; a second, narrower term only as `LADDER.md` says, two
      per kind at most;
      a single-storey construction model with nothing saved takes about 120–150 searches and an hour of the user's
-     browser: the N-02 rehearsal of 15 Dec 2026 took 141 terms in 65 minutes. Count the kinds and terms first and give
+     browser: the N-02 rehearsals took 141 terms in 65 minutes (15 Dec 2026) and about 35 minutes with the stored
+     script below (16 Dec). Count the kinds and terms first and give
      the user that count and the time before they say yes): open `https://www.thaiwatsadu.com/search/<term>` (a short generic term, or a
      product code; the `?q=` form returns nothing), wait about 4 s, run
-     `scripts/thaiwatsadu_extract.js` with the javascript tool (never read a search page's whole text). A tool that
+     `scripts/thaiwatsadu_extract.js` with the javascript tool (never read a search page's whole text). The script
+     is 2,600 characters: tell the user once that it is kept in their browser's storage for thaiwatsadu.com while
+     the searches run, then on the first search page run `localStorage.setItem("nueaExt", <the script's text as a
+     string>)`, and on every search page after it `await new Promise(r => setTimeout(r, 4500));
+     eval(localStorage.getItem("nueaExt"))` (the wait is the 4 s). When the searches end, or stop,
+     `localStorage.removeItem("nueaExt")`, then check that `localStorage.getItem("nueaExt")` is `null` before closing the tab. A tool that
      cuts a long result short (Claude in Chrome's `browser_batch` keeps about 1,000 characters of each step) gets
-     the script with `window.NUEA_FILTER = "<the kind's word>";` put before it in the same call: it then returns
+     `window.NUEA_FILTER = "<the kind's word>";` before the script in the same call: it then returns
      `{filter, of, hits, from, rows}`: of the `of` products on the page, `hits` have a name holding every word given
-     (spaces, case and `×` aside), and `rows` holds up to 8 of them from `from`, names cut to 60 letters. `hits`
-     above `from` + 8 → run it again in the same batch with `window.NUEA_FROM = 8;` (then 16) beside the filter,
+     (spaces, case and `×` aside), and `rows` holds up to 7 of them from `from`; a name over 64 letters keeps its
+     first 36 and last 27, where sizes, thicknesses and pack counts sit. `hits`
+     above `from` + 7 → run it again on the same page with `window.NUEA_FROM = 7;` (then 14, 21 … until `from` + 7 reaches `hits`) beside the filter,
      and choose among all the hits. Filter by the kind only (`อ่างล้างหน้า`,
      never `อ่างล้างหน้า 40x32`): a size is written many ways and is judged by you on the rows returned. Pick the
      product that matches the row's spec (size, thickness, grade, length) by `LADDER.md` "Choosing among several
@@ -247,11 +255,12 @@ Ask where the prices come from, offering these three:
      than the row names → the row still gets a price where a source exists. **Read `<SK>/prices/LADDER.md` (once per
      run) and take the first rung that gives one**: `ราคาเทียบเท่า` (the same kind and size in another brand or
      model) → `ราคาขนาดใกล้เคียง` (the nearest size the store sells, converted by length, area or weight) →
-     `ราคาประกอบ` (a set priced as the sum of its parts) → `ราคาสำรอง` (the backup price form: read
+     `ราคาประกอบ` (a set priced as the sum of its parts) → a store product of the row's kind ruled out only because
+     its name is silent on a size, or it differs only in site work (`ราคาประมาณ` with no `⚠`, `LADDER.md` rung 5)
+     → `ราคาสำรอง` (the backup price form: read
      `<SK>/prices/SOURCE.md`, then `<SK>/prices/backup_prices.csv`, once per run; a line that fits the row by the
      rules in `SOURCE.md`) → `ราคาประมาณ` (the figure of something near the row's thing, from a store product or a
-     form line that the rungs above ruled out: `⚠ ความมั่นใจต่ำ`, except the two cases `LADDER.md` rung 6 names
-     without it). The note says why ไทวัสดุ did not price the row as named
+     form line that the rungs above ruled out: `⚠ ความมั่นใจต่ำ`; the two no-`⚠` cases of rung 6 came before the form). The note says why ไทวัสดุ did not price the row as named
      (`⚠ ไทวัสดุไม่มี (<d/m/yy>): …` or `⚠ ไม่ใช่สินค้าหน้าร้าน: …`; the two no-`⚠` cases of `LADDER.md` rung 6 start
      `ไทวัสดุ (<d/m/yy>): …` with no `⚠`, so the note cell stays plain), never holds the words `สืบราคาจากร้านค้าเอง`,
      and ends with the rung's own words and its source, in the form `LADDER.md` gives (a backup price:
@@ -377,7 +386,8 @@ This workbook has two more tabs after สรุปราคา (`scripts/instalm
   trim (ST09, ST10, ST13, ST14, ST15), 7 electrical points and wire, the water tank and pump, fixtures, extras and the
   front (ST12, ST12b wire, ST16 water tank and pump, ST17–ST19); a section whose rows fall in more than one
   instalment is listed row by row. A row is paid with the last stage its pieces name: keep conduit and wire, and
-  each tank, on rows of their own. A row with no piece (`null`) is placed by its section's name: a section named
+  each tank, on rows of their own. A row with `ซื้อครั้งเดียว` in its label (a material bought whole once for the
+  house, takeoff-rules.md) is paid with the first stage instead. A row with no piece (`null`) is placed by its section's name: a section named
   for hand-over or cleaning (`ส่งมอบ`, `ทำความสะอาด`) goes to 7 on any sheet, and one for
   site preparation (`งานเตรียมการ`, `เตรียมพื้นที่`, `เตรียมสถานที่`, also with cleaning in its name) to 1. The user changes
   the yellow cells (advance %, retention %, months, the instalment of any row) and every amount follows.
@@ -395,7 +405,7 @@ tile E6 included): each instalment's amount and payment match the printed lines,
 
 ### 7. Report
 Path of the workbook, the kind of model (`## Source`), whether it is the drawings' model (`NS model`, and `⚠ ไม่ตรงกับ
-เล่มแบบ` with its dates when the user chose to go on), what `boq_coverage.py` printed last, number of rows, total and บาท/ตร.ม. (and the `no price` figure: the rows the total does not hold yet, the same count as the card's `ยังไม่รวม`), price sources (how many price cells are highlighted for the user to ask a shop (`สืบราคาจากร้านค้าเอง`: the `ask a shop` figure `build_boq.py` prints) and how many rows took a backup price, with their sum in baht (the `backup prices` figure: reference prices to replace with a shop's own), and the rows and baht per source (the `ที่มาราคาวัสดุ` line: เทียบเท่า, ใกล้เคียง and ประกอบ are prices of another product or size than the drawing names, so say that and list the `⚠ ความมั่นใจต่ำ` rows; ประมาณ is the figure of something near the row's thing, so list those rows with what each figure is of), labour (where the rates came from, and the `labour estimates` figure: how many rows carry `ค่าแรงประมาณ` and their sum), the rows on promotion (the `promotions` figure: how many rows the store had cut by 20% or more, and their sum: those prices may rise when the promotion ends); with saved ไทวัสดุ prices: how many rows used them, the days they were seen, the last day the oldest is usable, and the rows left empty because the store had none on the day in `seen`: "ขอราคาวันนี้" searches those again), the `⚠` rows
+เล่มแบบ` with its dates when the user chose to go on), what `boq_coverage.py` printed last, number of rows, total and บาท/ตร.ม. (and the `no price` figure: the rows the total does not hold yet, the same count as the card's `ยังไม่รวม`), price sources (how many price cells are highlighted for the user to ask a shop (`สืบราคาจากร้านค้าเอง`: the `ask a shop` figure `build_boq.py` prints) and how many rows took a backup price, with their sum in baht (the `backup prices` figure: reference prices to replace with a shop's own), and the rows and baht per source (the `ที่มาราคาวัสดุ` line: เทียบเท่า, ใกล้เคียง and ประกอบ are prices of another product or size than the drawing names, so say that and list the `⚠ ความมั่นใจต่ำ` rows; ประมาณ is the figure of something near the row's thing, so list those rows with what each figure is of), labour (where the rates came from, the `labour estimates` figure: how many rows carry `ค่าแรงประมาณ` and their sum, and the `labour to ask` figure: the yellow labour cells the total does not hold yet), the rows on promotion (the `promotions` figure: how many rows the store had cut by 20% or more, and their sum: those prices may rise when the promotion ends); with saved ไทวัสดุ prices: how many rows used them, the days they were seen, the last day the oldest is usable, and the rows left empty because the store had none on the day in `seen`: "ขอราคาวันนี้" searches those again), the `⚠` rows
 with the question each one needs answered, rows left out on purpose, things that have no row, what is excluded
 (fence, landscape, air conditioning, utility meters, …), when step 6b ran, each instalment's share of the work and the sections placed
 with `⚠` in แบ่งงวด, and, as the last lines of the report, in the user's
