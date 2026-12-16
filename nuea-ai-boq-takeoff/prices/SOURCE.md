@@ -109,7 +109,11 @@ For each row, the first that applies. The words go into the row's หมาย�
      condition of theirs picks one for the row → the highest rate among them, and the note gives the range:
      `ค่าแรงประมาณ: ว480 ข้อ <no.> <the line's words> <rate> บาท/<unit> (งานใกล้ที่สุดในบัญชี)`;
    - else 30% of the row's material price:
-     `ค่าแรงประมาณ: 30% ของค่าวัสดุ (ว480 หมายเหตุท้ายบัญชี ข้อ 1: ร้อยละ 30 - 37)`. The list's closing note 1 lets an estimator take 30 to 37% of the material cost for work outside the
+     `ค่าแรงประมาณ: 30% ของค่าวัสดุ (ว480 หมายเหตุท้ายบัญชี ข้อ 1: ร้อยละ 30 - 37)`. Not for a ready-made unit
+     that is set in place and connected (a water tank, a pump, a water heater, a grease or septic tank, sanitary
+     ware, a counter or a shower screen bought whole): its price is mostly the unit, not work. It takes the nearest
+     line for setting or fixing such a thing, or, with none, stays empty with `⚠ ค่าแรง: บัญชี ว480 ไม่มีงานนี้
+     ถามผู้รับเหมา`. The list's closing note 1 lets an estimator take 30 to 37% of the material cost for work outside the
      list; 30 is the low end of it;
    - a row with no material price (a labour-only row, a yellow cell): the labour stays empty, and the note says
      `⚠ ค่าแรง: บัญชี ว480 ไม่มีงานนี้ ถามผู้รับเหมา`.

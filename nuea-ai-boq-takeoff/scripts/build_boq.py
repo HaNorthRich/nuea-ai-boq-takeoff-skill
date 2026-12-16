@@ -45,6 +45,10 @@ ROUGH = "ประมาณ"   # the last rung: a figure of something else, the 
 LAB_EST = "ค่าแรงประมาณ"   # in a note: labour for work the labour list has no line for
 ESTIMATE = ("เทียบเท่า", "ใกล้เคียง", "ประกอบ")   # a store price of another product or size than the row names
 LOW = "⚠ ความมั่นใจต่ำ"   # in a priced row's note: the conversion crosses a kind or goes far from the priced size
+PROMO = re.compile(r"ลด\s*(\d+(?:\.\d+)?)\s*%")   # in a store row's note: the cut from the regular price on the day seen
+OLD_RULE = "ราคาปกติ: ร้านลด"   # a 1.7.x note: the row was priced at the regular price, not the one shown
+SITE_MIX = re.compile(r"(\d+)\s*ครั้ง\s*ใหญ่สุด\s*(\d+(?:\.\d+)?)")   # a site-mix row of several small pours: count and largest
+HEAVY = 0.20   # an instalment above this share of the work is pointed out (an example plan, not a rule)
 MONEY = "#,##0.00"
 # Thai text needs a Thai font or it sits off the digit baseline in GridCraft
 FONT = {"darwin": "Sukhumvit Set", "win32": "Leelawadee UI"}.get(sys.platform, "Noto Sans Thai")
@@ -167,12 +171,44 @@ def check(d):
             raise bad(f"หน่วยและหมายเหตุต้องเป็นข้อความหรือ null: {where}")
         if sup not in (None, "", CUSTOMER):
             raise bad(f'ช่องผู้จัดหาใส่ได้แค่ "{CUSTOMER}" หรือเว้นว่าง: {where}')
-        if "ผสมเอง" in lab and u == "ลบ.ม." and q is not None and q >= 0.5:
-            raise bad(f"คอนกรีตผสมเองหน้างานใช้กับการเทที่เล็กกว่า 0.5 ลบ.ม. (ที่ใหญ่กว่าสั่งผสมเสร็จต่อการเท): {where} = {q}")
+        if "ผสมเอง" in lab and u == "ลบ.ม." and q is not None and q >= 0.5 and not pours_ok(q, note):
+            raise bad(f"คอนกรีตผสมเองหน้างานใช้กับการเทที่เล็กกว่า 0.5 ลบ.ม. (ที่ใหญ่กว่าสั่งผสมเสร็จต่อการเท) "
+                      f"แถวที่รวมหลายครั้งให้หมายเหตุบอก '<n> ครั้ง ใหญ่สุด <ลบ.ม.>': {where} = {q}")
         if lab.startswith("คอนกรีต") and "ผสมเอง" not in lab and u == "ลบ.ม." and q is not None and abs(q * 2 - round(q * 2)) > 1e-9:
             raise bad(f"คอนกรีตผสมเสร็จสั่งเป็นขั้น 0.5 ลบ.ม.: {where} = {q}")
         n += 1
     return n
+
+
+def pours_ok(q, note):
+    """A site-mix row over 0.5 m³ that its note shows to be several pours, each under 0.5 ("9 ครั้ง ใหญ่สุด 0.29")."""
+    m = SITE_MIX.search(note or "")
+    return bool(m) and int(m.group(1)) >= 2 and float(m.group(2)) < 0.5 and q <= int(m.group(1)) * float(m.group(2)) + 1e-9
+
+
+def no_price(d):
+    """Rows the total holds no material price for: nothing priced at all, or a shop to ask (the card's ยังไม่รวม)."""
+    return [lab for _, _, (lab, q, u, e, g, note, sup) in rows_of(d) if q is not None and e is None and (g is None or ASK in (note or ""))]
+
+
+def promotions(d, least=20):
+    """(count, baht) of the priced material rows whose note says the store had cut the price by `least`% or more.
+    Only store prices (ไทวัสดุ #) count, and not a 1.7.x row still priced at the regular price (old_rule)."""
+    m = [r2(q * e) for _, _, (lab, q, u, e, g, note, sup) in rows_of(d) if q is not None and e is not None and sup != CUSTOMER
+         and "ไทวัสดุ #" in (note or "") and OLD_RULE not in (note or "")
+         and max((float(x) for x in PROMO.findall(note or "")), default=0) >= least]
+    return len(m), sum(m)
+
+
+def old_rule(d):
+    """Labels of the rows a 1.7.x BOQ priced at the regular price ("ราคาปกติ: ร้านลด x% เหลือ <now>"): 1.8.0 prices
+    them at the price shown, so they are priced again (their note holds that price) before the total is used."""
+    return [lab for _, _, (lab, q, u, e, g, note, sup) in rows_of(d) if e is not None and OLD_RULE in (note or "")]
+
+
+def heavy(shares):
+    """[(instalment, share)] of the instalments above HEAVY of the work."""
+    return [(i, sh) for i, sh in enumerate(shares, 1) if sh > HEAVY]
 
 
 def from_backup(d):
@@ -371,7 +407,7 @@ def ops(d, blank=False, numbers=False, pay=True):
     # ---- สรุปราคา
     np_rows = [] if blank else unpriced(d)
     ask = [] if blank else to_ask(d)
-    no_material = len(np_rows) + sum(1 for _, g in ask if g is not None)   # an ASK row with labour is not in unpriced()
+    no_material = 0 if blank else len(no_price(d))
     cmd("sheet.activate", sheet="สรุปราคา")
     header_block("สรุปราคาค่าก่อสร้าง", "F")
     put("B4", [["เลขที่เอกสาร", p.get("doc_no", "")], ["โครงการ", p.get("name", "")], ["เจ้าของ", p.get("owner", "")],
@@ -421,8 +457,13 @@ def ops(d, blank=False, numbers=False, pay=True):
                      "ขอราคาจริงมาพิมพ์ทับก่อนใช้ (นับเมื่อสร้างไฟล์)")
     if ROUGH in src:
         notes.append(f"ราคาวัสดุ {src[ROUGH][0]} แถว (รวม {src[ROUGH][1]:,.2f} บาทก่อนค่าดำเนินการ) เป็นราคาประมาณ ({ROUGH} ในคอลัมน์ที่มาราคา): "
-                     "ไม่มีแหล่งใดให้ราคาของรายการนั้น จึงใช้ตัวเลขที่ใกล้ที่สุดเท่าที่มี ตามที่หมายเหตุของแถวบอก ราคาจริงอาจต่างจากนี้มาก "
+                     "ไม่มีแหล่งใดให้ราคาของรายการนั้นตรงตามแบบ จึงใช้ตัวเลขที่ใกล้ที่สุดเท่าที่มี ตามที่หมายเหตุของแถวบอก "
+                     "ราคาจริงอาจต่างจากนี้ แถวที่ติด ⚠ อาจต่างมาก "
                      "สืบราคาจริงมาพิมพ์ทับก่อนใช้ (นับเมื่อสร้างไฟล์)")
+    npr, spr = (0, 0) if blank else promotions(d)
+    if npr:
+        notes.append(f"ราคาวัสดุ {npr} แถว (รวม {spr:,.2f} บาทก่อนค่าดำเนินการ) เป็นราคาที่ร้านลดตั้งแต่ 20% ในวันที่เห็นราคา "
+                     "ดูคำว่า ลด ในหมายเหตุของแถว ราคาอาจสูงขึ้นเมื่อหมดโปรโมชัน (นับเมื่อสร้างไฟล์)")
     ne, se = (0, 0) if blank else est_labour(d)
     if ne:
         notes.append(f"ค่าแรง {ne} แถว (รวม {se:,.2f} บาทก่อนค่าดำเนินการ) มีคำว่า {LAB_EST} ในหมายเหตุ: บัญชีค่าแรงที่มากับ Skill ไม่มีงานนั้น "
@@ -879,6 +920,12 @@ def selftest():
         [("งานโครงสร้าง", "1.2 งานรั้วกระบะหน้าบ้าน", 9, 7, "")]
     assert [(x[2], x[3]) for x in lk([(0, "งานโครงสร้าง", "1.2", "งานรั้วกระบะหน้าบ้าน", 9, [("ก", 7, ["ST19 concrete FR_PL"]),
                                                                                          ("ข", 8, ["ST01 excavation F1"])])])] == [(7, 7), (8, 1)]
+    got = [instalments.stage_of(n, sec) for n, sec in (
+        (1, "งานเก็บงานและทำความสะอาด"), (0, "งานทำความสะอาดและส่งมอบ"), (None, "งานส่งมอบ"), (0, "งานทำความสะอาดพื้นที่"),
+        (0, "งานทำความสะอาดและส่งมอบพื้นที่"), (1, "งานเก็บงาน ทำความสะอาด เตรียมส่งมอบ"),   # hand-over and final clean: 7
+        (0, "งานเตรียมการและทำความสะอาด"), (1, "งานเตรียมพื้นที่และทำความสะอาด"), (2, "งานเตรียมสถานที่"),   # site preparation: 1
+        (1, "งานสีและเก็บงาน"))]
+    assert got == [(7, "")] * 6 + [(1, "")] * 3 + [(6, "")], got
     # a structure section whose rows fall in two instalments is listed row by row; a one-stage section stays one line
     dk = {**d, "sheets": [{**d["sheets"][0], "sections": [
         {"code": "1.1", "name": "งานโครงสร้าง ฐานราก", "rows": [row("คอนกรีตฐานราก", 4.5, "ลบ.ม.", 2800, 450, "", None, ["ST01 concrete F1"]),
@@ -917,6 +964,28 @@ def selftest():
         raise AssertionError("a large site-mixed pour passed")
     except ValueError:
         pass
+    check(one(row("คอนกรีตผสมเองหน้างาน เสาเอ็น", 1.103, "ลบ.ม.", 1, 1, "9 ครั้ง ใหญ่สุด 0.29", None, None)))   # several small pours, one row
+    for note in ("9 ครั้ง ใหญ่สุด 0.6", "2 ครั้ง ใหญ่สุด 0.4", "1 ครั้ง ใหญ่สุด 0.29"):   # one pour too big · more than n × largest · one pour
+        try:
+            check(one(row("คอนกรีตผสมเองหน้างาน เสาเอ็น", 1.103, "ลบ.ม.", 1, 1, note, None, None)))
+            raise AssertionError(f"a site mix passed with {note!r}")
+        except ValueError:
+            pass
+    # promotions: a store cut of 20% or more is counted, a smaller cut and the customer's own row are not
+    promo = {**dk, "sheets": [{**dk["sheets"][0], "sections": [{"code": "1.1", "name": "x", "rows": [
+        row("DB12", 10, "เส้น", 166, None, "ไทวัสดุ #60192337 166/EACH (15/12/69, ลด 50%)"),
+        row("RB9", 2, "เส้น", 98.75, None, "ไทวัสดุ #1 98.75/EACH (15/12/69, ลด 13%)"),
+        row("สีลูกค้า", 1, "ถัง", 100, None, "ไทวัสดุ #2 100/EACH (15/12/69, ลด 25%)", CUSTOMER)]}]}] + dk["sheets"][1:]}
+    assert promotions(promo) == (1, 1660.0), promotions(promo)
+    old = {**promo, "sheets": [{**promo["sheets"][0], "sections": [{"code": "1.1", "name": "x", "rows": [
+        row("DB12", 10, "เส้น", 335, None, "ไทวัสดุ #60192337 335/EACH (15/12/69, ราคาปกติ: ร้านลด 50% เหลือ 166)"),
+        row("ร้านประจำ", 1, "ชุด", 100, None, "ราคาของผู้ใช้ (ร้านประจำลด 25%)")]}]}] + promo["sheets"][1:]}
+    assert promotions(old) == (0, 0) and old_rule(old) == ["DB12"], (promotions(old), old_rule(old))   # 1.7.x rows: re-price, not a promotion
+    assert heavy([0.197, 0.143, 0.053, 0.116, 0.096, 0.11, 0.286]) == [(7, 0.286)] and heavy([0.2] * 5) == []
+    assert any("ลดตั้งแต่ 20%" in v[0] and "1 แถว" in v[0] for v in at(ops(promo), "หมายเหตุ")["values"])
+    # no price: the card's count is the rows with nothing priced plus the shop-to-ask rows that carry labour
+    np = one(row("ก", 1, "ชุด", None, 50, "⚠ ไทวัสดุไม่มี " + ASK))
+    assert no_price(np) == ["ก"] + unpriced(np) and "ก" not in unpriced(np), (no_price(np), unpriced(np))   # the other sheets keep theirs
     try:
         check(one(row("คอนกรีตผสมเสร็จ 240 ksc", 4.2, "ลบ.ม.", 1, 1, "", None, None)))
         raise AssertionError("ready-mix 4.2 passed")
@@ -1004,8 +1073,13 @@ def main(argv):
     except OSError as err:
         sys.exit(f"build_boq: เขียนไฟล์ไม่ได้ (โฟลเดอร์ไม่มี หรือไฟล์เปิดค้างอยู่ในโปรแกรมอื่น): {err}")
     if not blank:
-        print(f"rows {n} · unpriced {len(unpriced(d))} · ask a shop {len(to_ask(d))} · backup prices {from_backup(d)[0]} ({from_backup(d)[1]:,.2f} บาท)"
-              f" · labour estimates {est_labour(d)[0]} ({est_labour(d)[1]:,.2f} บาท)")
+        print(f"rows {n} · no price {len(no_price(d))} (การ์ด: ยังไม่รวม; = nothing priced {len(unpriced(d))} + ask a shop with labour "
+              f"{len(no_price(d)) - len(unpriced(d))}) · ask a shop {len(to_ask(d))} · backup prices {from_backup(d)[0]} ({from_backup(d)[1]:,.2f} บาท)"
+              f" · labour estimates {est_labour(d)[0]} ({est_labour(d)[1]:,.2f} บาท)"
+              f" · promotions ≥20% {promotions(d)[0]} ({promotions(d)[1]:,.2f} บาท)")
+        if old_rule(d):
+            print(f"  ⚠ {len(old_rule(d))} แถวยังคิดราคาปกติตามกฎของ 1.7.x (หมายเหตุมี '{OLD_RULE}'): ตั้งราคาใหม่เป็นราคา 'เหลือ' "
+                  "ที่หมายเหตุบอก (แปลงหน่วยแบบเดิม) แล้วเขียนหมายเหตุเป็น 'ลด <x>%' ก่อนใช้ยอดรวม")
         src = by_source(d)
         if src:
             print("  ที่มาราคาวัสดุ: " + " · ".join(f"{w} {src[w][0]} แถว {src[w][1]:,.2f}" for w in ORDER if w in src)
@@ -1020,6 +1094,8 @@ def main(argv):
         print("  แบ่งงวด (ล่วงหน้าและเงินประกัน 5% ตามค่าตั้งต้น): ล่วงหน้า " + f'{k["advance"]:,.2f}')
         for i, (sh, a, pd) in enumerate(zip(k["share"], k["amount"], k["paid"]), 1):
             print(f"    งวด {i}: {sh:.1%} ของงาน · มูลค่างวด {a:,.2f} · จ่ายจริง {pd:,.2f}")
+        for i, sh in heavy(k["share"]):
+            print(f"  ⚠ งวด {i} หนัก {sh:.1%} ของงาน (เกิน {HEAVY:.0%}): ย้ายบางแถวไปงวดอื่นได้ในช่องสีเหลืองของแท็บแบ่งงวด")
 
 
 if __name__ == "__main__":

@@ -50,6 +50,8 @@ One JSON file per house. `build_boq.py` reads it, checks it, and builds the work
   `=`, `+`, `@`, or `-` followed directly by anything but a space. The workbook writes its own formulas; text from a drawing or a
   web page must not become one. Write `ระดับ -0.50` rather than `-0.50 ระดับ`.
 - A row labelled `คอนกรีต…` in `ลบ.ม.` is ready-mix: quantity in steps of 0.5.
+  A site-mix row (`ผสมเอง` in its label) is under 0.5, or holds several pours each under 0.5 with
+  `<n> ครั้ง ใหญ่สุด <m³>` in its note.
 - `ผู้จัดหา` is `"ลูกค้า"` or absent. Such a row shows `(ลูกค้าจัดหา)`: its material value stays out of the total and is
   summed apart; its labour, if the row has one, still counts.
 - `หมายเหตุ` holds the arithmetic and the source of the quantity (`"14 หลุม × 0.30 = 4.2 → 4.5"`, `"แบบ S-02"`).

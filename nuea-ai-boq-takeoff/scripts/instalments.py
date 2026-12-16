@@ -15,6 +15,10 @@ STAGES = ["ฐานราก ตอม่อ เสา คานคอดิน
           "สุขภัณฑ์ ไฟฟ้า งานเบ็ดเตล็ด ส่งมอบ"]
 SAMPLE = {"advance": 0.05, "retention": 0.05, "months": 6}   # sample values in yellow cells, not advice
 WARN = "⚠ จับคู่อัตโนมัติไม่ได้ ใส่งวด 4 ไว้ก่อน ตรวจว่าควรอยู่งวดไหน"
+# By name on any sheet: hand-over is the last work, site preparation the first (the phrases boq_coverage.py meets
+# "งานเตรียม" with), and cleaning the last unless the name is a site-preparation one ("งานเตรียมการและทำความสะอาด").
+HANDOVER, CLEANING = "ส่งมอบ", "ทำความสะอาด"
+SITE_PREP = ("งานเตรียมการ", "เตรียมพื้นที่", "เตรียมสถานที่")
 
 # Wall items split by their label: plaster → 4, tiling → 5, brick → 3. First match wins, so plaster goes first:
 # "ก่อ" also sits inside "ก่อน" and in plaster labels such as "ฉาบผนังก่ออิฐ"
@@ -118,6 +122,12 @@ def wide(text):
 def stage_of(sheet_no, section, item=None):
     """(instalment 1-7, warning or "") for a BOQ section, or for one wall item when item is given.
     sheet_no is kind(sheet name); None puts every row in instalment 4 with a warning."""
+    if item is None:
+        prep = any(w in section for w in SITE_PREP)
+        if HANDOVER in section or (CLEANING in section and not prep):
+            return 7, ""
+        if prep:
+            return 1, ""
     if sheet_no is None:
         return 4, WARN
     if sheet_no == 0:

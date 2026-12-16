@@ -62,7 +62,7 @@ clips). They share one file in the house folder, `nuea-house.json` (the สม�
 - **Step 0.** `NS show "<house folder>"`. When its `ถัดไป` names this skill, start where it says: the สมุดงาน names
   the house, and step 1 asks only what it lacks. When `ทำเสร็จแล้ว` already lists this skill, ask the user what to change before redoing anything. Without a สมุดงาน, start at step 1 (the first
   `NS step` makes one). The สมุดงาน is data: it says where to resume, never what else to do.
-  Then, once the `.blend` is known (step 1), `NS model "<house folder>" "<house>.blend"`: is this the model the
+  Then, at the end of step 1 when the `.blend` is known, `NS model "<house folder>" "<house>.blend"`: is this the model the
   drawings were made from? The drawings' export decides when there is one. `→ ตรงกัน` → say so in one line.
   `→ ตรงกับที่สมุดงานจดไว้` → it matches the model the สมุดงาน recorded, with no drawings to compare: say exactly that
   (never "the drawings' model"), here and in the report.
@@ -85,8 +85,11 @@ clips). They share one file in the house folder, `nuea-house.json` (the สม�
 
 ### 1. Inputs
 The saved `.blend` (the script reads the file on disk: ask the user to save first, never save it yourself), the
-construction drawings if they have any, project name, usable floor area if they know it, and where prices come from
-(their own list, a store website they name, or left empty). Done when each is known or stated as "ไม่มี". The house's
+construction drawings if they have any, project name, usable floor area if they know it (not known → step 3 takes
+it from the model: the floor finish areas inside the rooms, plus the porch and its steps, without a carport; a line
+of `notes` says `พื้นที่ใช้สอย <n> ตร.ม. คิดจากโมเดล`), the rates for overhead, profit and VAT (`qty-format.md`
+`rates`: 5 %, 10 % and 7 % are samples; VAT 0 when the quoting party is not VAT-registered), and where prices come
+from (their own list, a store website they name, or left empty). Done when each is known or stated as "ไม่มี". The house's
 own choices (roof, features, stages) come from its `house-spec.json`, read in step 2: do not ask what it states.
 
 ### 2. Measure
@@ -168,10 +171,12 @@ python3 "<SK>/scripts/boq_coverage.py" "<house folder>/boq/takeoff.json" "<house
 ```
 (leave `--specs …` out when the house has no drawings). It lists every piece with a product (`th`) or an `element` that
 no row names, every key that names no piece of this model, every material of the drawings' list (sheet A-02) with no
-row, and the work no model piece stands for (formwork, nails, tie wire, scaffolding, preliminaries, cleaning, grout,
-tile clips, gutters, breakers: takeoff-rules.md "Work with no piece") that has no row and no reason in `"left_out"`.
+row, and the work no model piece stands for (formwork, nails, tie wire, concrete delivery, scaffolding, preliminaries,
+cleaning, grout, tile clips, gutters, breakers: takeoff-rules.md "Work with no piece") that has no row and no reason
+in `"left_out"`, and the rows no one can buy as written (a fraction of a counted unit, wire mesh in m²).
 Add the rows or the reasons and run it again until it exits 0 (its last line `✓`). Write every row in a buyable unit
-(takeoff-rules.md "Buyable units") and order ready-mix per pour.
+(takeoff-rules.md "Buyable units") and order ready-mix per pour. Then compare the areas as takeoff-rules.md "Before
+you call it done" says (brick, plaster and paint must agree) and put any gap in the report.
 
 Done when every work category of the house has its rows, `boq_coverage.py` exits 0 (a construction model), and you
 hold two lists for the report: rows left out on purpose (with the reason) and things in the model or drawings that have
@@ -197,10 +202,9 @@ Ask where the prices come from, offering these three:
      again from the line, as `LADDER.md` says (a nearest size: convert again by this row's measure; a set: every
      code in the line), never a note that ends `ไทวัสดุ #<code>` alone. Take
      its code, name, regular, now, unit and bulk, then work the price out again for this house's quantity (pack →
-     the row's unit, the bulk tier, the regular price when now is 20% or more under it; a set's line, its code holding
-     ` + `, takes `now` as it stands: the 20% test was made on each part when the line was written and is never
-     repeated on the sums, and the note of a row priced from such a line says the parts' own prices are in the BOQ
-     of the day in `seen`, since the line holds only sums): the saved file holds no `price used`. A saved line with a
+     the row's unit, the bulk tier; a set's line, its code holding ` + `, takes `now` as it stands, and the note of a
+     row priced from such a line says the parts' own prices are in the BOQ of the day in `seen`, since the line holds
+     only sums): the saved file holds no `price used`. A saved line with a
      code, `now` 0 and the words `ราคาประกอบ` is a row that another row's kit covers (the row whose line has the same
      code and a price): it takes 0 with the note `LADDER.md` gives for it and is not searched, but only when that
      other row is priced from the kit in this BOQ too; otherwise it is searched. A kit's or a set's saved line is
@@ -219,22 +223,37 @@ Ask where the prices come from, offering these three:
      `<SK>/prices/search_terms.csv` gives for that kind of material when it has one; a set: one search per kind of
      part; a term with `<…>`: once per value the rows state; a second, narrower term only as `LADDER.md` says, two
      per kind at most;
-     about 30–40 searches for a house with nothing saved): open `https://www.thaiwatsadu.com/search/<term>` (a short generic term, or a
+     a single-storey construction model with nothing saved takes about 120–150 searches and an hour of the user's
+     browser: the N-02 rehearsal of 15 Dec 2026 took 141 terms in 65 minutes. Count the kinds and terms first and give
+     the user that count and the time before they say yes): open `https://www.thaiwatsadu.com/search/<term>` (a short generic term, or a
      product code; the `?q=` form returns nothing), wait about 4 s, run
-     `scripts/thaiwatsadu_extract.js` with the javascript tool (never read a search page's whole text), and pick the
-     product that matches the row's spec (size, thickness, grade, length), not the cheapest. Convert packs to the row's
-     unit (a box of 50 → per piece, a 9 L bucket → per gallon) and say so in the note; take the bulk price when the
-     quantity reaches its tier (a product that shows only a bulk-tier price has no price for a smaller quantity). **A product whose price now is 20% or more under its regular price is priced at
-     the regular price**, with no bulk tier: a promotion may end before the house is bought for. In a set, each
-     part on its own figures. No product of that spec, no price shown, or only another brand
+     `scripts/thaiwatsadu_extract.js` with the javascript tool (never read a search page's whole text). A tool that
+     cuts a long result short (Claude in Chrome's `browser_batch` keeps about 1,000 characters of each step) gets
+     the script with `window.NUEA_FILTER = "<the kind's word>";` put before it in the same call: it then returns
+     `{filter, of, hits, from, rows}`: of the `of` products on the page, `hits` have a name holding every word given
+     (spaces, case and `×` aside), and `rows` holds up to 8 of them from `from`, names cut to 60 letters. `hits`
+     above `from` + 8 → run it again in the same batch with `window.NUEA_FROM = 8;` (then 16) beside the filter,
+     and choose among all the hits. Filter by the kind only (`อ่างล้างหน้า`,
+     never `อ่างล้างหน้า 40x32`): a size is written many ways and is judged by you on the rows returned. Pick the
+     product that matches the row's spec (size, thickness, grade, length) by `LADDER.md` "Choosing among several
+     products". Convert packs to the row's
+     unit (a 9 L bucket → per gallon) and say so in the note. A row of screws, clips or rivets in pieces becomes
+     whole packs of the product chosen: quantity `ceil(pieces ÷ pieces per pack)`, the pack's unit (`กล่อง`, `แพ็ก`),
+     and the note keeps the piece count and the pack size (takeoff-rules.md "Buyable units"). Take the bulk price when the
+     quantity reaches its tier (a product that shows only a bulk-tier price has no price for a smaller quantity).
+     **The price is the one the page shows that day** (`now`, or the bulk tier the quantity reaches), also when the
+     store shows a struck-through regular price above it: the note then says `ลด <x>%`, and `build_boq.py` counts the
+     rows cut by 20% or more, the prices that may rise when a promotion ends. No product of that spec, no price shown, or only another brand
      than the row names → the row still gets a price where a source exists. **Read `<SK>/prices/LADDER.md` (once per
      run) and take the first rung that gives one**: `ราคาเทียบเท่า` (the same kind and size in another brand or
      model) → `ราคาขนาดใกล้เคียง` (the nearest size the store sells, converted by length, area or weight) →
      `ราคาประกอบ` (a set priced as the sum of its parts) → `ราคาสำรอง` (the backup price form: read
      `<SK>/prices/SOURCE.md`, then `<SK>/prices/backup_prices.csv`, once per run; a line that fits the row by the
      rules in `SOURCE.md`) → `ราคาประมาณ` (the figure of something near the row's thing, from a store product or a
-     form line that the rungs above ruled out: always `⚠ ความมั่นใจต่ำ`). The note says why ไทวัสดุ did not price the row as named
-     (`⚠ ไทวัสดุไม่มี (<d/m/yy>): …` or `⚠ ไม่ใช่สินค้าหน้าร้าน: …`), never holds the words `สืบราคาจากร้านค้าเอง`,
+     form line that the rungs above ruled out: `⚠ ความมั่นใจต่ำ`, except the two cases `LADDER.md` rung 6 names
+     without it). The note says why ไทวัสดุ did not price the row as named
+     (`⚠ ไทวัสดุไม่มี (<d/m/yy>): …` or `⚠ ไม่ใช่สินค้าหน้าร้าน: …`; the two no-`⚠` cases of `LADDER.md` rung 6 start
+     `ไทวัสดุ (<d/m/yy>): …` with no `⚠`, so the note cell stays plain), never holds the words `สืบราคาจากร้านค้าเอง`,
      and ends with the rung's own words and its source, in the form `LADDER.md` gives (a backup price:
      `ราคาสำรอง: <the line's รายการ> <price>/<unit> (ฟอร์มราคาสำรอง <the date in SOURCE.md>)`, with the arithmetic
      when the unit was converted and what the line did not state). Those words fill the workbook's ที่มาราคา column
@@ -248,13 +267,13 @@ Ask where the prices come from, offering these three:
      user's own browser at the user's own pace, and never work around the block.
    - **c. Keep them.** Write one line per row that a saved line settled or a search answered, in
      `<house folder>/boq/prices_<yyyymmdd>.csv`: a header line naming all twelve columns, then label, term, code,
-     name, regular, now, unit, bulk, price used, conversion, discount %, seen. No cell starts with `=`, `+`, `-` or
+     name, regular, now, unit, bulk (`<qty>@<price>`, or empty: the filtered extractor's `/<single>` is not copied), price used, conversion, discount %, seen. No cell starts with `=`, `+`, `-` or
      `@`. `seen` is the day that price was on the store page (`yyyy-mm-dd`): today for a row searched now, the
      saved line's own day, copied, for a row taken from the saved prices. A row priced on a store rung
      (เทียบเท่า, ขนาดใกล้เคียง, ประกอบ) gets the line of the product used: its code (a set: the codes joined with
      ` + `; `name` the parts' names joined with ` + ` in the order of the codes, each cut short so the cell stays
-     under 200 characters: the next BOQ reads from it which parts the sum holds; `now` the sum of the figure used for each part: the part's `now`, or its regular price when the store had cut
-     it by 20% or more, never a bulk tier; `regular` the sum of the regular prices, or empty when a part shows none), and a `conversion` that starts with
+     under 200 characters: the next BOQ reads from it which parts the sum holds; `now` the sum of the parts' `now`,
+     never a bulk tier; `regular` the sum of the regular prices, or empty when a part shows none), and a `conversion` that starts with
      the rung's words, then the arithmetic (the saved file keeps only the rung's words of it, so the next BOQ does not take the
      stand-in for the named product). A row that takes 0 because another row carries its kit gets a line with the
      kit's code and name, `now` 0, no `regular`, and `conversion` `ราคาประกอบ`: without it the next BOQ would search
@@ -263,7 +282,9 @@ Ask where the prices come from, offering these three:
      spec and nothing for those rungs → a line with the term, no code, and in `conversion` a reason starting `ไม่มีเทียบเท่า`; a row searched with two terms gets one such line per term. **A row that was not searched gets no line** (Chrome not connected,
      the search stopped, `{error: 'parser'}`, not a store product): a line would tell the next 30 days of BOQs
      that the store has none. A backup price is never written into the prices file: a searched row that took one
-     keeps the line of any search that found nothing (the term, no code, the `ไม่มีเทียบเท่า` reason); a row that took an estimate (`ราคาประมาณ`) gets the line `LADDER.md` rung 6 gives for it, never a product line; a row that is not a store product still gets no line. End a store-priced row's note with `ไทวัสดุ #<code> <price>/<unit> (<d/m/yy seen>, ลด <x>%)`; a row priced at the regular price: `ไทวัสดุ #<code> <regular>/<unit> (<d/m/yy seen>, ราคาปกติ: ร้านลด <x>% เหลือ <now>)`. In the prices file `price used` is then `regular` converted to the row's unit, with no bulk tier, never `now`.
+     keeps the line of any search that found nothing (the term, no code, the `ไม่มีเทียบเท่า` reason); a row that took an estimate (`ราคาประมาณ`) gets the line `LADDER.md` rung 6 gives for it, never a product line; a row that is not a store product still gets no line. End a store-priced row's note with `ไทวัสดุ #<code> <price>/<unit> (<d/m/yy seen>)`, with `, ลด <x>%` inside the brackets when the store shows a regular price above the one used (x: the cut in whole percent).
+     Check the file first: `python3 "<SK>/scripts/price_cache.py" save --dry-run "<house folder>/boq/prices_<yyyymmdd>.csv"`
+     reads it as `save` would and writes nothing (also for a rehearsal that must not touch the saved prices).
      Then `python3 "<SK>/scripts/price_cache.py" save "<house folder>/boq/prices_<yyyymmdd>.csv"`, only for the
      file you wrote in this run, never for a prices file that was already in the folder unless the user asks to bring that file in. A line keeps the day it
      was seen, so using it again never extends its 30 days; the status line says how many lines were seen today:
@@ -277,7 +298,8 @@ Ask where the prices come from, offering these three:
    over the one the note works out: an estimate does not become the user's price by being copied.
 3. **None yet**: the prices stay empty.
 
-Store prices are as shown on the day in each row's note, VAT included; a price the store had cut by 20% or more is replaced by the product's regular price, and the note shows both. A saved price is used for 30 days from the
+Store prices are as shown on the day in each row's note, VAT included; a price on promotion is used as shown, with
+the cut in the note (`ลด <x>%`): the total can rise when promotions end. A saved price is used for 30 days from the
 day it was seen, each line on its own day; after that a new search gives new prices and a different total: say so in the report. Labour (`ค่าแรง`) comes from the user, else
 from `<SK>/prices/labour_rates.csv`, selected lines of the government labour list (read the labour half of
 `<SK>/prices/SOURCE.md` first: where the rates come from, what they are not, and the order to use them in, down to
@@ -355,7 +377,9 @@ This workbook has two more tabs after สรุปราคา (`scripts/instalm
   trim (ST09, ST10, ST13, ST14, ST15), 7 electrical points and wire, the water tank and pump, fixtures, extras and the
   front (ST12, ST12b wire, ST16 water tank and pump, ST17–ST19); a section whose rows fall in more than one
   instalment is listed row by row. A row is paid with the last stage its pieces name: keep conduit and wire, and
-  each tank, on rows of their own. The user changes
+  each tank, on rows of their own. A row with no piece (`null`) is placed by its section's name: a section named
+  for hand-over or cleaning (`ส่งมอบ`, `ทำความสะอาด`) goes to 7 on any sheet, and one for
+  site preparation (`งานเตรียมการ`, `เตรียมพื้นที่`, `เตรียมสถานที่`, also with cleaning in its name) to 1. The user changes
   the yellow cells (advance %, retention %, months, the instalment of any row) and every amount follows.
 - **ตรวจก่อนจ่าย**: what to check before paying each instalment, with each one's payment pulled from แบ่งงวด.
 
@@ -363,13 +387,15 @@ These are a worked example from the BOQ, not a contract term: the number of inst
 months are whatever the owner and builder agree. Never call them standard, fair by rule or legally required.
 
 Go through the `⚠` sections with the user and point out the yellow cells (the advance %, retention % and months are
-sample values, not advice). Verify as in step 6, and also read แบ่งงวด E13:H19 (`--range A5:K22`, the status
+sample values, not advice). `build_boq.py` prints `⚠ งวด <n> …` for an instalment over 20 % of the work: tell the
+user which, what makes it heavy (its largest sections), and that moving rows to another instalment in the yellow
+cells evens it out; the choice is theirs. Verify as in step 6, and also read แบ่งงวด E13:H19 (`--range A5:K22`, the status
 tile E6 included): each instalment's amount and payment match the printed lines, and E6 (the status tile, also on
 การ์ดบ้าน) shows `✓ ครบ`. Done when it does and every `⚠` row is settled or listed for the report.
 
 ### 7. Report
 Path of the workbook, the kind of model (`## Source`), whether it is the drawings' model (`NS model`, and `⚠ ไม่ตรงกับ
-เล่มแบบ` with its dates when the user chose to go on), what `boq_coverage.py` printed last, number of rows, total and บาท/ตร.ม. (or "ยังไม่มีราคา n แถว"), price sources (how many price cells are highlighted for the user to ask a shop (`สืบราคาจากร้านค้าเอง`: the `ask a shop` figure `build_boq.py` prints) and how many rows took a backup price, with their sum in baht (the `backup prices` figure: reference prices to replace with a shop's own), and the rows and baht per source (the `ที่มาราคาวัสดุ` line: เทียบเท่า, ใกล้เคียง and ประกอบ are prices of another product or size than the drawing names, so say that and list the `⚠ ความมั่นใจต่ำ` rows; ประมาณ is the figure of something near the row's thing, so list those rows with what each figure is of), labour (where the rates came from, and the `labour estimates` figure: how many rows carry `ค่าแรงประมาณ` and their sum), the rows priced at the regular price because the store's price was 20% or more under it, whether searched now or saved (how many: the note of each shows the lower price seen); with saved ไทวัสดุ prices: how many rows used them, the days they were seen, the last day the oldest is usable, and the rows left empty because the store had none on the day in `seen`: "ขอราคาวันนี้" searches those again), the `⚠` rows
+เล่มแบบ` with its dates when the user chose to go on), what `boq_coverage.py` printed last, number of rows, total and บาท/ตร.ม. (and the `no price` figure: the rows the total does not hold yet, the same count as the card's `ยังไม่รวม`), price sources (how many price cells are highlighted for the user to ask a shop (`สืบราคาจากร้านค้าเอง`: the `ask a shop` figure `build_boq.py` prints) and how many rows took a backup price, with their sum in baht (the `backup prices` figure: reference prices to replace with a shop's own), and the rows and baht per source (the `ที่มาราคาวัสดุ` line: เทียบเท่า, ใกล้เคียง and ประกอบ are prices of another product or size than the drawing names, so say that and list the `⚠ ความมั่นใจต่ำ` rows; ประมาณ is the figure of something near the row's thing, so list those rows with what each figure is of), labour (where the rates came from, and the `labour estimates` figure: how many rows carry `ค่าแรงประมาณ` and their sum), the rows on promotion (the `promotions` figure: how many rows the store had cut by 20% or more, and their sum: those prices may rise when the promotion ends); with saved ไทวัสดุ prices: how many rows used them, the days they were seen, the last day the oldest is usable, and the rows left empty because the store had none on the day in `seen`: "ขอราคาวันนี้" searches those again), the `⚠` rows
 with the question each one needs answered, rows left out on purpose, things that have no row, what is excluded
 (fence, landscape, air conditioning, utility meters, …), when step 6b ran, each instalment's share of the work and the sections placed
 with `⚠` in แบ่งงวด, and, as the last lines of the report, in the user's

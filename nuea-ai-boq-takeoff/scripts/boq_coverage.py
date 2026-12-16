@@ -83,6 +83,8 @@ def piece_keys(takeoff):
 REQUIRED = (("ไม้แบบ", {"concrete"}, ("ไม้แบบ",), ()),
             ("ตะปู", {"concrete"}, ("ตะปู",), ("เกลียว", "ยิง", "รีเวท", "สกรู")),
             ("ลวดผูกเหล็ก", {"rebar", "ties", "stirrups"}, ("ลวดผูกเหล็ก",), ()),
+            ("ค่าขนส่ง", set(), ("ค่าขนส่ง", "ค่าส่ง", "ค่าจัดส่ง", "ค่ารถคอนกรีต", "ค่ารถขนส่ง", "รถโม่", "ปั๊มคอนกรีต", "ค่าปั๊ม"),
+             ("แบคโฮ", "ดินทิ้ง", "เศษ", "ส่งมอบ")),
             ("นั่งร้าน", set(), ("นั่งร้าน",), ()),
             ("งานเตรียม", set(), ("งานเตรียมการ", "งานเตรียมพื้นที่", "งานเตรียมสถานที่"), ()),
             ("ทำความสะอาด", set(), ("ทำความสะอาด",), ("น้ำยา", "ท่อ")),
@@ -90,6 +92,31 @@ REQUIRED = (("ไม้แบบ", {"concrete"}, ("ไม้แบบ",), ()),
             ("คลิปยึดกระเบื้อง", {"roof_tile"}, ("คลิปยึดกระเบื้อง",), ()),
             ("รางน้ำ", {"roof_tile", "sheet"}, ("รางน้ำฝน",), ("ทิ้ง",)),
             ("เบรกเกอร์", {"point"}, ("เบรกเกอร์", "เบรคเกอร์"), ("เมน",)))
+
+
+# Units sold whole: a quantity with a fraction in one of them cannot be bought as written (references/takeoff-rules.md
+# "Buyable units"). Wire mesh is sold in sheets or rolls, never by the m².
+COUNTED = {"ถุง", "ก้อน", "แผ่น", "เส้น", "ท่อน", "ม้วน", "กล่อง", "แพ็ก", "แพ็ค", "ชุด", "ตัว", "ถัง", "กระป๋อง",
+           "อัน", "ดวง", "จุด", "ใบ", "หลอด", "ลูก", "กระสอบ", "คู่", "บาน", "หลุม", "ต้น", "ชิ้น", "ห่อ", "ลัง", "ขวด", "เครื่อง", "กระปุก"}
+AREA = {"ตร.ม.", "ตร.ม", "ตรม.", "ตรม", "ม2", "ม²", "m2", "m²", "ตารางเมตร"}   # a gallon is not counted whole: 3 pails of 2.5 = 7.5
+
+
+def unbuyable(qty):
+    """["<code> <label>: <qty> <unit> — why"] for the rows no one can buy in the quantity and unit written."""
+    out = []
+    for sh in qty.get("sheets", []):
+        for sec in sh.get("sections", []):
+            for r in sec.get("rows", []):
+                lab, q, u = (list(r) + [None] * 3)[:3]
+                unit = (str(u or "").split() or [""])[0]   # "ถุง (50 กก.)" is counted in ถุง
+                if not isinstance(q, (int, float)) or isinstance(q, bool):
+                    continue
+                why = ("หน่วยนับต้องเป็นจำนวนเต็ม" if unit in COUNTED and abs(q - round(q)) > 1e-9 else
+                       "ไวร์เมชขายเป็นแผ่นหรือม้วน" if "ไวร์เมช" in str(lab) and unit in AREA else "")
+                if why:
+                    where = " ".join(x for x in (safe(sec.get("code", ""), 10), safe(lab, 60)) if x)
+                    out.append(f"{where}: {q:g} {safe(unit, 10)} — {why}")
+    return out
 
 
 def one_line(text):
@@ -132,7 +159,7 @@ def coverage(takeoff, qty, specs=None):
     done = set(rows) | set(ex)
     out = {"pieces": len(bought), "by_rows": len(bought & set(rows)), "excluded": len(bought & set(ex) - set(rows)),
            "uncovered": sorted(bought - done), "unknown": sorted(done - set(keys)),
-           "work": required(takeoff, qty) if keys else []}
+           "work": required(takeoff, qty) if keys else [], "units": unbuyable(qty)}
     if specs is not None:
         key_of = {n: k for k, names in keys.items() for n in names}
         groups, missing, outside = 0, [], 0
@@ -159,7 +186,8 @@ def report(c, th=None):
                      f"{len(a['uncovered'])} · groups with no take-off piece {a['outside']}")
         lines += [f"  ✗ A-02 material with no row: {safe(m, 160)}" for m in a["uncovered"]]
     lines += [f"  ✗ no row for {w} (work no model piece stands for): add the row, or a reason in \"left_out\"" for w in c.get("work", [])]
-    bad = c["uncovered"] or c["unknown"] or c.get("a02", {}).get("uncovered") or c.get("work")
+    lines += [f"  ✗ cannot be bought as written: {u}" for u in c.get("units", [])]
+    bad = c["uncovered"] or c["unknown"] or c.get("a02", {}).get("uncovered") or c.get("work") or c.get("units")
     lines.append("✗ not covered: add rows or reasons, then run again" if bad else "✓ every piece and material is counted")
     return "\n".join(lines), bool(bad)
 
@@ -212,10 +240,10 @@ def selftest():
     assert not report(c)[1] and "✓" in report(c)[0], report(c)
     # work no piece stands for: needed by the elements present, met by a row's label or a reason in "left_out"
     c = coverage(takeoff, {**qty, "left_out": {}})
-    assert c["work"] == ["ไม้แบบ", "ตะปู", "นั่งร้าน", "งานเตรียม", "ทำความสะอาด"] and report(c)[1], c["work"]
+    assert c["work"] == ["ไม้แบบ", "ตะปู", "ค่าขนส่ง", "นั่งร้าน", "งานเตรียม", "ทำความสะอาด"] and report(c)[1], c["work"]
     assert "✗ no row for ไม้แบบ" in report(c)[0]
     framed = json.loads(json.dumps(qty))
-    framed["left_out"] = {"ตะปู": "รวมในค่าไม้แบบ", "นั่งร้าน": "x", "งานเตรียม": "x", "ทำความสะอาด": "x"}
+    framed["left_out"] = {"ตะปู": "รวมในค่าไม้แบบ", "ค่าขนส่ง": "x", "นั่งร้าน": "x", "งานเตรียม": "x", "ทำความสะอาด": "x"}
     wrong = json.loads(json.dumps(qty))   # rows that only look like the work do not meet it
     wrong["left_out"] = {"ไม้แบบ": "x"}
     for lab in ("ตะปูเกลียวยึดแป", "น้ำยาทำความสะอาดท่อ PVC", "งานเตรียมพื้นผิว", "เมนเบรกเกอร์ 63A"):
@@ -225,7 +253,22 @@ def selftest():
     wrong["sheets"][0]["sections"][0]["rows"].append(["เบรคเกอร์ลูกย่อย 1P 16A", 8, "ตัว", None, None, "", None, None])
     assert "เบรกเกอร์" not in coverage(pts, wrong)["work"], "the other spelling meets it"
     framed["sheets"][0]["sections"][0]["rows"].append(["ค่าไม้แบบฐานราก", 15, "ตร.ม.", None, None, "", None, None])
+    haul = json.loads(json.dumps(qty))   # delivery: the usual spellings meet it; excavator hire and debris haul do not
+    haul["left_out"] = {}
+    for lab, meets in (("ค่าส่งวัสดุ", True), ("ค่าจัดส่ง", True), ("ค่ารถคอนกรีตไม่เต็มเที่ยว", True), ("ค่ารถแบคโฮ", False),
+                       ("ค่าขนส่งดินทิ้ง", False)):
+        haul["sheets"][0]["sections"][0]["rows"] = qty["sheets"][0]["sections"][0]["rows"] + [[lab, 1, "งาน", None, None, "", None, None]]
+        assert ("ค่าขนส่ง" not in coverage(takeoff, haul)["work"]) == meets, lab
     assert coverage(takeoff, framed)["work"] == [], coverage(takeoff, framed)["work"]
+    # rows that cannot be bought as written fail; whole counts and wire mesh in sheets pass
+    units = json.loads(json.dumps(framed))
+    units["sheets"][0]["sections"][0]["rows"] += [["สกรู", 2.5, "กล่อง", 1, None, ""], ["ไวร์เมช 4 มม.", 47.5, "ตร.ม.", 1, None, ""],
+                                                   ["ทราย", 0.05, "ลบ.ม.", 1, None, ""], ["ไวร์เมช 4 มม. 2x5 ม.", 5, " แผ่น ", 1, None, ""],
+                                                   ["สีภายนอก", 7.5, "แกลลอน", 1, None, ""], ["ปูน", 2.5, "ถุง (50 กก.)", 1, None, ""],
+                                                   ["ไวร์เมช บันได", 1.1, "m²", 1, None, ""]]
+    c = coverage(takeoff, units)
+    assert [u.split(":")[0] for u in c["units"]] == ["สกรู", "ไวร์เมช 4 มม.", "ปูน", "ไวร์เมช บันได"] and report(c)[1], c["units"]
+    assert "✗ cannot be bought as written: สกรู: 2.5 กล่อง" in report(c)[0]
     tiles = {"objects": takeoff["objects"] + [obj("TL_FL1", "T ST11 Tiles", element="tile", type="FL1", th="กระเบื้อง")]}
     assert "ยาแนวกระเบื้อง" in coverage(tiles, framed)["work"]
     sealant = json.loads(json.dumps(framed))   # a ceiling sealant row is not tile grout

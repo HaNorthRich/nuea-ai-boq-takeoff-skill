@@ -43,7 +43,7 @@ INSTALL.md step 5.
 For maintainers, in this clone: `python3 tests/test_contract.py` (the element words against the names contract),
 `python3 tests/golden.py check <na42_house.blend> tests/golden/na42` (the whole chain on the example house: build
 `na42_house.blend` with nuea-ai-blender-house's `examples/na42/scripts/build_all.py` in a copy of that folder) and
-`python3 tests/mutations.py <same model> tests/golden/na42` (each check must catch its mutant). The example house has
+`python3 tests/mutations.py <same model> tests/golden/na42` (each check must catch its mutant). `node tests/extract_smoke.js` runs the store extractor on a fake search page (no browser). The example house has
 no house folder, so M4 and M1's drawings check are skipped there (each says so): `--house <house folder>` on a house
 with a `house-spec.json` and drawings runs them.
 

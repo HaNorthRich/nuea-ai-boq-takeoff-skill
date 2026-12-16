@@ -2,6 +2,7 @@
 
     python3 price_cache.py fresh --out <house>/boq/saved_prices.csv   # the saved lines still usable today + one status line
     python3 price_cache.py save <house>/boq/prices_<yyyymmdd>.csv     # keep this run's lines, each with the day it was seen
+    python3 price_cache.py save --dry-run <house>/boq/prices_<yyyymmdd>.csv   # check the file as save would; write nothing
     python3 price_cache.py --selftest
 
 The saved file is <home>/.nuea-ai/prices/thaiwatsadu.csv, outside the skill folder: an update replaces that folder.
@@ -31,6 +32,9 @@ from pathlib import Path
 DAYS = 30
 MAX_LINES, MAX_CELL = 5000, 200
 RUNGS = ("ราคาเทียบเท่า", "ราคาขนาดใกล้เคียง", "ราคาประกอบ")
+# A set's line (codes joined with " + ") holds sums. Before 1.8.0 (16 Dec 2026) a part cut by 20% or more went into the
+# sum at its regular price; 1.8.0 uses the price shown. Such a line is not used: the set is searched again.
+SETS_FROM = dt.date(2026, 12, 16)
 COLS = ["label", "term", "code", "name", "regular", "now", "unit", "bulk", "price used", "conversion", "discount %", "seen"]
 
 
@@ -115,15 +119,17 @@ def _saved(cache, today):
         except ValueError:
             dropped += 1
             continue
-        if age < DAYS:
+        if age < DAYS and not ("+" in r[2] and r[11] < SETS_FROM.isoformat()):
             good.append(r)
         else:
             dropped += 1
     return good, dropped
 
 
-def save(prices_csv, cache, today):
-    """Merge one run's prices file into the saved file. Returns (labels read, of them seen today, lines now saved)."""
+def save(prices_csv, cache, today, dry_run=False):
+    """Merge one run's prices file into the saved file. Returns (labels read, of them seen today, lines now saved).
+    dry_run: check the file only; the saved file is not read or written, and the third figure is the lines of the
+    file under 30 days old (the ones save would keep)."""
     src = Path(prices_csv)
     named = re.fullmatch(r"prices_([0-9]{4})([0-9]{2})([0-9]{2})\.csv", src.name)
     if not named or not src.is_file():
@@ -150,6 +156,9 @@ def save(prices_csv, cache, today):
         if r[2]:        # so does the pack arithmetic; the rung stays, or the stand-in would later pass as the named product
             r[9] = next((w for w in reversed(RUNGS) if w in r[9]), "")   # anywhere in the cell, the least sure first; a line with no product keeps its reason
         incoming[r[0]] = r
+    if dry_run:   # the third figure: lines young enough that save would keep them
+        return (len(incoming), sum(1 for r in incoming.values() if r[11] == today.isoformat()),
+                sum(1 for r in incoming.values() if (today - dt.date.fromisoformat(r[11])).days < DAYS))
     kept = {r[0]: r for r in _saved(cache, today)[0]}
     for label, r in incoming.items():
         if (today - dt.date.fromisoformat(r[11])).days < DAYS and (label not in kept or r[11] >= kept[label][11]):
@@ -177,6 +186,27 @@ def fresh(cache, out, today):
 
 
 def selftest():
+    global SETS_FROM
+    keep, SETS_FROM = SETS_FROM, dt.date(2000, 1, 1)   # the tests below are about the 30 days, not the 1.8.0 cut-over
+    try:
+        _selftest()
+    finally:
+        SETS_FROM = keep
+    with tempfile.TemporaryDirectory() as tmp:   # a set's line from before 1.8.0 is dropped; a single product's is kept
+        cache, out = Path(tmp, "thaiwatsadu.csv"), Path(tmp, "saved_prices.csv")
+        run = Path(tmp, "prices_20261215.csv")
+        _write(run, [["ตู้ไฟ", "ตู้", "601 + 602", "ตู้ + เมน", "", "3688", "EACH", "", "", RUNGS[2], "", "2026-12-15"],
+                     ["DB12", "เหล็ก", "60192337", "DB12", "335", "166", "EACH", "", "", "", "", "2026-12-15"]])
+        assert save(run, cache, dt.date(2026, 12, 16), dry_run=True) == (2, 0, 2)
+        assert save(run, cache, dt.date(2026, 12, 16)) == (2, 0, 2)
+        assert "1 lines usable" in fresh(cache, out, dt.date(2026, 12, 16)), "the old set line is not usable"
+        assert [r[0] for _, r in _read(out)[1:]] == ["DB12"]
+        assert save(run, cache, dt.date(2027, 2, 1), dry_run=True) == (2, 0, 0)   # too old: save would keep none
+        assert main(["save", "--dry-run", str(run)]) == 0 and not Path(tmp, "home").exists()
+    print("selftest ok")
+
+
+def _selftest():
     day = dt.date(2026, 12, 3)
     old_head = COLS[:11]
     with tempfile.TemporaryDirectory() as tmp:
@@ -259,7 +289,11 @@ def selftest():
         got = {r[0]: r for _, r in _read(out)[1:]}                   # a row another row's kit covers keeps its line: code, now 0, the rung
         assert got["สกรูยึดครอบ"][2] == "604" and got["สกรูยึดครอบ"][5] == "0" and got["สกรูยึดครอบ"][9] == RUNGS[2]
         assert got["เหล็กรับครอบ"][2] == "604" and got["เหล็กรับครอบ"][5] == "597"
-    print("selftest ok")
+        before = Path(cache).read_bytes()
+        assert save(run2, cache, day, dry_run=True) == (2, 2, 2) and Path(cache).read_bytes() == before
+        dry = Path(tmp) / "never.csv"
+        save(run2, dry, day, dry_run=True)
+        assert not dry.exists(), "a dry run writes no saved file"
 
 
 def main(argv):
@@ -272,6 +306,10 @@ def main(argv):
             selftest()
         elif len(argv) == 3 and argv[0] == "fresh" and argv[1] == "--out":
             print(fresh(default_path(), argv[2], today))
+        elif len(argv) == 3 and argv[:2] == ["save", "--dry-run"]:
+            read, new, young = save(argv[2], default_path(), today, dry_run=True)
+            print(f"dry run: {read} materials read, {young} of them under {DAYS} days old would be kept, {new} seen today"
+                  f" · {read - young} too old to keep · nothing written")
         elif len(argv) == 2 and argv[0] == "save":
             read, new, total = save(argv[1], default_path(), today)
             print(f"saved prices: {read} materials read from this run, {new} of them seen today · {total} lines kept in {default_path()}")

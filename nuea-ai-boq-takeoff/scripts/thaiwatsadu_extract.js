@@ -4,8 +4,17 @@
 //   regular = struck-through "ราคาเดิม" (null when not on sale) · now = price today
 //   bulk = {qty, price, single}: "ทุก <qty> ชิ้น" tier price, single-piece price
 //   noPrice = "สอบถาม/Chat & Shop" with no price shown → leave the row's price empty (⚠), never guess one
+// A tool that cuts a long result short: put `window.NUEA_FILTER = "<kind word>";` before this script in the same call.
+// It then returns {filter, of, hits, from, rows}: of `of` products on the page, `hits` have a name holding every word
+// (spaces, case, × and Thai spelling forms aside); `rows` holds up to 8 of them from `from` (window.NUEA_FROM, 0 by
+// default), names cut to 60 letters, bulk as "<qty>@<price>/<single>", trailing empty fields dropped. Both are read
+// once and cleared. 8 rows keep under the ~1,000 characters (not bytes) browser_batch returned per step (15 Dec 2026).
 (() => {
   const n = s => (s ? +s.replace(/[฿,\s]/g, '') : null);
+  const flat = s => String(s || '').normalize('NFKC').toLowerCase().replace(/×/g, 'x').replace(/\s+/g, '');
+  const want = String(window.NUEA_FILTER || '').split(/\s+/).filter(Boolean).map(flat);
+  const from = Math.max(0, Math.floor(+window.NUEA_FROM || 0));
+  window.NUEA_FILTER = window.NUEA_FROM = undefined;
   const seen = new Set(), rows = [];
   for (const a of document.querySelectorAll('main a[href*="/product/"]')) {
     // the nearest box holding exactly one product code is this product's card; a banner link has none: skip it
@@ -30,5 +39,10 @@
   const box = document.querySelector('main'), priced = !!box && /฿\s*\|?\s*\d/.test(box.innerText);
   if (priced && rows.every(r => r[3] === null && !r[5] && !r[6]))
     return JSON.stringify({ error: 'parser: prices on the page but none parsed — look at the page, fix this script' });
-  return JSON.stringify(rows.slice(0, 20));
+  if (!want.length) return JSON.stringify(rows.slice(0, 20));
+  const hit = rows.filter(r => want.every(w => flat(r[1]).includes(w)));
+  const slim = r => { const x = [r[0], r[1] ? r[1].slice(0, 60) : r[1], r[2], r[3], r[4],
+    r[5] ? `${r[5].qty}@${r[5].price}/${r[5].single}` : null, r[6], r[7]];
+    while (x.length && (x[x.length - 1] === null || x[x.length - 1] === false)) x.pop(); return x; };
+  return JSON.stringify({ filter: want.join(' '), of: rows.length, hits: hit.length, from, rows: hit.slice(from, from + 8).map(slim) });
 })()

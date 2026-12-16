@@ -19,12 +19,22 @@ and its source: `"ฐาน 14 ชิ้น × 1.00×1.00×0.30 = 4.2 → 4.5"` 
 - Ready-mix concrete is ordered **per pour**, not per row: pieces cast together are one row naming all their keys
   (footing + stub; ground beam + ledges + column heads poured with it; slab + its edge), net m³ summed, then round
   **up** to 0.5 (`ceil(x*2)/2`). A pour under 0.5 m³ on its own (a pump pad, a tank base, steps) is site-mixed: label
-  it `คอนกรีตผสมเองหน้างาน …` with its net volume, priced by the materials, one row per pour (never merged). `build_boq.py` refuses any other ready-mix
+  it `คอนกรีตผสมเองหน้างาน …` with its net volume, priced by the materials, one row per pour. Small pours of one kind
+  and one instalment (the tie columns of every wall) may share one row: its note gives the count and the largest
+  pour, `<n> ครั้ง ใหญ่สุด <m³>`, each under 0.5 m³ (`build_boq.py` checks it). `build_boq.py` refuses any other ready-mix
   quantity. Say on every concrete row whether the grade is cylinder or cube strength (see columns below).
-- Merge rows of the same product before rounding (adhesive, paint, hinges named by several stages): one row, all keys.
+- Merge rows of the same product before rounding (adhesive, paint, hinges named by several stages): one row, all keys,
+  but only rows paid in the same instalment (`SKILL.md` step 6b places a row by the last stage its keys name). The
+  same product in two instalments stays two rows, each rounded up on its own: merged, the earlier work would be
+  paid only with the later one.
 - Rebar sold in 10 m bars: `ceil(m × factor / 10)`; factor 1.10 main bars (laps), 1.05 mats and offcuts. Stirrups:
   count `(L / s + 1)` × stirrup length (0.20×0.40 beam ≈ 1.06 m, 0.20×0.20 column ≈ 0.75 m). Modelled rebar
-  (`members`): `bar≈6mm` = RB6, `≈12mm` = DB12; the total length already includes what was modelled.
+  (`members`, or a stage line's `length`): `bar≈6mm` = RB6, `≈12mm` = DB12; the length is the bars as modelled,
+  hooks included. Bars modelled no longer than the 10 m stock: × 1.05 (offcuts). Runs longer than the stock need
+  laps the model does not draw: × 1.10.
+- A spec word other than `count`, `length` and `area` (`form`, `grout_kg`, `adh_bags`, `kg`, `buckets`) is shared by
+  the pieces of the line, so it is a figure **per piece**: × the line's `×n`. Check it against `measured` (C1 `form`
+  2.475 × 12 pieces = 29.7 ≈ `area.side` 29.76).
 - Steel sections 6 m: `ceil(m × 1.05 / 6)`; hips and valleys with mitres × 1.10. Stick lengths come from the spec's
   `stock` when it gives one; otherwise PVC water and drain pipe 4 m, yellow PVC conduit **2.92 m**. Round counts up.
 - A spec quantity written per size (`length_by`, `count_by` in takeoff.md: wire by cross-section, clips by conduit size)
@@ -37,13 +47,14 @@ rows: the material in packs and the labour in m² (the material row's labour emp
 
 | work | material row | labour row |
 |---|---|---|
-| paint | pails: area × coats ÷ coverage per litre on the product × litres per pail, rounded up per product | m² |
+| paint | pails: the spec's `buckets` (area ÷ `per_bucket`, m² per pail at the spec's `coats`), summed per product and rounded up; no spec → area × coats ÷ the coverage the product states. A spec whose words say one coat while its `per_bucket` is the two-coat figure → ask, and note it `⚠` | m² |
 | brick wall | bricks (`ก้อน`, per m² × 1.05) and mortar (bags or m³) | m² |
 | plaster | ready plaster bags (coverage per bag at the thickness) | m² |
-| tiles | m² × 1.05, adhesive bags (1 per 5 m²), grout bags (1 per 3 m²) | m² |
+| tiles | m² × 1.05, adhesive bags and grout from the spec's `adh_bags` and `grout_kg` when the stage wrote them; else 1 bag per 5 m² and 1 bag per 3 m² | m² |
 | boards (gypsum, cement, fibre) | sheets = area ÷ sheet area × 1.05, not the spec's piece count | m² |
-| wire THW ≤ 4 mm² | 100 m rolls; larger sizes by the metre | m |
-| screws, clips, rivets | boxes or packs of the size the product names | — |
+| wire THW ≤ 4 mm² | 100 m rolls, from the route length the spec gives (its drops included, no extra); larger sizes by the metre | m |
+| screws, clips, rivets | pieces (`ตัว`) in step 3; step 4 turns the row into boxes or packs of the product chosen and rewrites its quantity, unit and note | — |
+| wire mesh | sheets or rolls: area × 1.10 (laps) ÷ the area of one, rounded up; never m² | m² |
 | steel and aluminium sections | 6 m sticks (or the stated length) | kg or m |
 
 ## Work with no piece
@@ -56,10 +67,11 @@ quantity file's `"left_out"` (`{"นั่งร้าน": "ผู้รับ�
 | `ไม้แบบ` | any concrete | side areas of the concrete pieces (`area.side`, or the spec's `form`); add props for slabs |
 | `ตะปู` | any concrete | 0.25 kg per m² of formwork |
 | `ลวดผูกเหล็ก` | any rebar, ties, stirrups | 18 kg per tonne of bars |
+| `ค่าขนส่ง` | always | ready-mix trucks below a full load (the plant's minimum), a concrete pump where the truck cannot reach, delivery of materials: lump sums; a store price that includes delivery → `left_out` with that reason |
 | `นั่งร้าน` | always | exterior wall perimeter × height (m²), or one lump sum |
 | `งานเตรียม` | always | setting out, clearing, temporary power, water and toilet: lump sum |
 | `ทำความสะอาด` | always | cleaning and debris removal: lump sum |
-| `ยาแนวกระเบื้อง` | any tiles | 1 bag per 3 m² of floor and wall tile |
+| `ยาแนวกระเบื้อง` | any tiles | the spec's `grout_kg`; no spec → 1 bag per 3 m² of floor and wall tile |
 | `คลิปยึดกระเบื้อง` | a tiled roof | about 1/3 of the tiles |
 | `รางน้ำ` | any roof | gutter and downpipes as modelled or drawn; none → `left_out` with the reason |
 | `เบรกเกอร์` | electrical points | one branch breaker per circuit of the panel |
@@ -69,7 +81,9 @@ Every member size, bar count, spacing and grade used below is read from the draw
 formulas only turn those into quantities; they do not choose a size.
 - **ฐานราก**: count = footing `pieces` (or the drawing); size B×B×T from volume ÷ pieces. Concrete n·B²·T; lean
   concrete 0.05 and sand under it n·B²·thickness; mat bars 2 directions × (B/s + 1) × (B − 0.10 + 2 × 0.15 hooks);
-  formwork n·4B·T. Structure labour = house floor area with the porch, without the carport.
+  formwork n·4B·T. Structure labour as a rate per m² of floor (the user's own price is per m²): house floor area
+  with the porch, without the carport. Labour priced per row from `labour_rates.csv` (per m³, m², tonne) replaces it:
+  never both.
 - **คานคอดิน**: gross length = beam centrelines (or grid lines); net = gross − columns × width. Concrete net·b·h;
   main bars n × gross × 1.10; stirrups; formwork 2·h·net (add the soffit when the beam hangs clear of the ground).
   Termite treatment = floor area. A plan label like "GB3+0.60" is the beam-top level, not a deeper beam.
@@ -106,8 +120,8 @@ formulas only turn those into quantities; they do not choose a size.
   tiled area. 5-gallon pail ≈ 87.5 m² at 2 coats, 2.5-gallon ≈ 43.75 m². Exterior work above arm's reach needs a
   scaffolding row.
 - **กระเบื้องพื้น** = `Floor_*.up` by room type (bath anti-slip apart) × 1.05; porch and steps = treads + risers.
-  **กระเบื้องผนัง** bath = 2(w + d) × tile height − door; kitchen splash = counter run × 0.6. Adhesive 1 bag per
-  5 m², grout 1 bag per 3 m² of floor + wall tile.
+  **กระเบื้องผนัง** bath = 2(w + d) × tile height − door; kitchen splash = counter run × 0.6. Adhesive and grout as the
+  "Buyable units" table says (the spec's figures first).
 - **ฝ้า** = `Ceiling.down` (bath and kitchen apart when they are moisture-resistant board); eave soffit =
   `Roof_Soffit.down`, or `*_Eave.down` − building footprint (the eave box spans the whole roof plan). Insulation as
   the drawing says: on the ceiling (ceiling area) or under the battens (slope area).
@@ -129,6 +143,13 @@ ask what the user's price covers. Mains cable and utility meters are normally ou
 excluded.
 
 ## Before you call it done
+- The areas agree. Brick m² ≈ Σ wall `net`; plaster ≈ 2 × brick + exposed column and beam faces + reveals; paint
+  (interior + exterior) ≈ plaster − the tiled wall area (column faces and reveals are painted too); primer = paint
+  area. Two that differ by more than a tenth with no reason in the notes → name the stage specs that disagree in the
+  report and ask which one is current; do not change a spec's quantity yourself.
+- Nothing is counted twice: a lump sum (`งานเตรียม`) holds no work a row already counts (digging, backfill); a
+  `นั่งร้าน` row is left out (`left_out` with the reason) when the labour line used already includes scaffolding
+  (`labour_rates.csv` 2.8.x painting: `รวมค่านั่งร้าน`); a material price that includes fixing takes no separate labour.
 - Every object under `## other` in `takeoff.md` is assigned to a row or dismissed in one line (cars, plants: not BOQ).
 - Every work category the house has appears, and things left out are named in `notes` (fence, landscape, AC, …).
 - Rows with `⚠` are listed in the report with the question the user or the engineer must answer.
