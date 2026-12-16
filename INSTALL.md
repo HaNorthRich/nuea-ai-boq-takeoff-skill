@@ -35,7 +35,7 @@ Claude plans (Pro and up) or an API key.
 | OS | Usual path |
 |---|---|
 | macOS | `/Applications/Blender.app/Contents/MacOS/Blender` |
-| Windows (Git Bash) | `/c/Program Files/Blender Foundation/Blender <version>/blender.exe`, or `where blender` |
+| Windows (Git Bash) | `/c/Program Files/Blender Foundation/Blender <version>/blender.exe` (the installer does not put Blender on the PATH, so `where blender` finds nothing: look in that folder) |
 | Linux | `command -v blender`; snap `/snap/bin/blender`; flatpak `flatpak run org.blender.Blender` |
 
 This guide calls that path BLENDER. If Blender is missing or older than 4.2, ask the user to install the current
@@ -45,10 +45,19 @@ release from https://www.blender.org/download/ and wait for them to say it is do
 
 ## 2. Python 3 and openpyxl
 
-`python3 --version` (Windows: `python --version` or `py -3 --version`) must print 3.9 or newer. Then
-`python3 -c "import openpyxl; print(openpyxl.__version__)"`. If openpyxl is missing, ask, then
+`python3 --version` (Windows: `python --version` or `py -3 --version`) must print 3.9 or newer. Windows: write
+`py -3` (or `python`) wherever a command below says `python3`. Windows without Python (or with a `python` that only
+opens the Microsoft Store): the **user** installs it from https://www.python.org/downloads/windows/ with **Add
+python.exe to PATH** ticked, then you continue in a new session. Do not build on a Python that `uv` downloaded from
+inside the Claude desktop app (`py -3 -c "import sys; print(sys.base_prefix)"` shows a path with `\uv\python\` or
+`\Packages\Claude_`: treat Windows as having no Python): on Windows that app is an MSIX package, so what its programs write to a new folder in
+AppData lands in the app's private copy (`%LOCALAPPDATA%\Packages\Claude_…\LocalCache`), and a venv made from it
+breaks when Claude is reinstalled.
+
+Then `python3 -c "import openpyxl; print(openpyxl.__version__)"`. If openpyxl is missing, ask, then
 `python3 -m pip install --user "openpyxl>=3.1,<4"` (a system Python that refuses: `python3 -m venv ~/.venvs/boq &&
-~/.venvs/boq/bin/pip install "openpyxl>=3.1,<4"`, and use `~/.venvs/boq/bin/python` in place of `python3` from here on).
+~/.venvs/boq/bin/pip install "openpyxl>=3.1,<4"`, and use `~/.venvs/boq/bin/python` in place of `python3` from here on;
+on Windows the venv's programs are `~/.venvs/boq/Scripts/pip.exe` and `~/.venvs/boq/Scripts/python.exe`).
 
 - **Check:** the import prints a version. The user declines openpyxl: go on, and in step 5 use the `--jsonl` route
   with GridCraft's CLI instead.
@@ -71,7 +80,7 @@ A first install (with git):
 Without git:
 
 ```bash
-[ ! -e ~/.claude/skills/nuea-ai-boq-takeoff ] && SRC="$(mktemp -d)" && curl -fsSL https://github.com/HaNorthRich/nuea-ai-boq-takeoff-skill/archive/refs/tags/v1.8.2.tar.gz | tar -xz -C "$SRC" && mkdir -p ~/.claude/skills && cp -R "$SRC"/nuea-ai-boq-takeoff-skill-1.8.1/nuea-ai-boq-takeoff ~/.claude/skills/
+[ ! -e ~/.claude/skills/nuea-ai-boq-takeoff ] && SRC="$(mktemp -d)" && curl -fsSL https://github.com/HaNorthRich/nuea-ai-boq-takeoff-skill/archive/refs/tags/v1.8.2.tar.gz | tar -xz -C "$SRC" && mkdir -p ~/.claude/skills && cp -R "$SRC"/nuea-ai-boq-takeoff-skill-*/nuea-ai-boq-takeoff ~/.claude/skills/
 ```
 
 An update without git: move the old copy out first (`mv ~/.claude/skills/nuea-ai-boq-takeoff ~/.claude/nuea-ai-boq-takeoff.bak-$(date +%Y%m%d-%H%M%S)`), then run the command above.
