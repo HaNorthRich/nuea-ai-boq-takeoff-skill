@@ -39,9 +39,11 @@ below pick one, and the note says which rule was used.
   term counts as a kind of its own for that limit. A narrower second term that carries a size or a rating is
   searched the same way, once per value the row states (a row of 10A / 16A / 20A breakers: `RCBO 10A`,
   `RCBO 16A`, `RCBO 20A`), and those searches together count as the one second term.
-- **Search the carrier first.** A part whose term needs a brand or a series (branch breakers, plates, the other
-  roof caps) is searched after the thing it goes with (the consumer unit, the switch, the ridge cap), with the
-  brand or series that search showed.
+- **Search the carrier first.** A part whose term needs a brand or a series (branch breakers, plates, blanking
+  plates, the other roof caps) is searched after the thing it goes with (the consumer unit, the switch, the ridge
+  cap), with the brand or series that search showed. When the carrier's series changes (it is not on today's page,
+  another product is chosen), every part priced with the old series is searched again with the new one; a part the
+  store has in no series of the carrier → the nearest, with `⚠ ความมั่นใจต่ำ: คนละซีรีส์กับ <carrier>`.
 - **What counts as the row's size** is what the row, the drawing or the model's spec states. A size is never read
   out of a model code, and never recalled from a catalogue: a row that gives only a model code states no size. A thickness, a weight class, a diameter and a capacity
   are sizes. A product whose name gives a range (`ท่อ 2-3 นิ้ว`) has every size in the range; a figure in a name
@@ -68,18 +70,27 @@ below pick one, and the note says which rule was used.
 ## Choosing among several products (every rung)
 
 Keep the products that match everything the row states. A product the page marks out of stock (`หมดชั่วคราว`, the
-extractor's last field) is a candidate only when no product in stock is left, and its note says `หมดชั่วคราว`.
+extractor's last field) gives way to one in stock of the same size. When every product of the size this rung would
+price from (the row's own size on rungs 1 and 2, the nearest size on rung 3) is out of stock, the user chooses,
+once for all such rows after the searches (`SKILL.md` step 4): the out-of-stock product's price as the spec says,
+with `หมดชั่วคราว` in the note, or the nearest size in stock on rung 3. A kind with nothing in stock in any size
+takes the out-of-stock product with `หมดชั่วคราว`, no question.
 When rule 3 below finds the middle, products whose names differ only in colour count as one, so a range sold in nine
-colours does not pull the middle toward itself: the one kept is the colour the row names, else the lowest code. Something the row does not state (colour, finish, number
-of poles, hollow or solid) is not a filter, and a colour is never one even when the row names it: it only orders
-the choice (rule 2 below), and the note says the colour of the product priced when it is another; a size or a rating is never left unfiltered (the two bullets above): a product whose name is silent on the size, or that differs only in work a tradesman does on site, is out of rungs 1 to 3 and may price the row on rung 6.
+colours does not pull the middle toward itself (`window.NUEA_FOLD` folds them): the one kept is in stock when any
+is, of the colour the row names, else of the colour the model draws the piece in (`## Colours` of `takeoff.md`),
+else the cheapest of them. Something the row does not state (colour, finish, number
+of poles, hollow or solid) is not a filter, and a colour (the row's or the model's) is never one even when the row
+names it: it only orders the choice (rule 2 below; a door or window takes its colour before its area, rung 3's table), and the note says the colour of the product priced when it is another; a size or a rating is never left unfiltered (the two bullets above): a product whose name is silent on the size, or that differs only in work a tradesman does on site, is out of rungs 1 to 3 and may price the row on rung 6.
 A name that is silent on something the row states other than a size or a rating (a material, a glass, a way of
 mounting) stays a candidate; a name that says otherwise does not. A product sold as a set with parts the row does
 not name (a socket with its plate, for a row that is the socket) is a candidate only when no product of the part
 alone is left. Where products of the brand the row names are left, keep only those. Then, in this order:
 
 1. the product `search_terms.csv` names for that kind of material;
-2. the colour the row names, when the row names one;
+2. the colour the row names, else the colour the model draws the piece in (`## Colours`), when the store sells
+   that colour. The model's colour counts only for a finish you see (tiles, roof, paint, doors, windows, frames,
+   boards, sanitary ware and fittings, switch and socket plates): pipes, conduit and wire are drawn in colours that
+   tell the systems apart, and `ไม่ได้ตั้งสี` or `ลายจากภาพ` names no colour;
 3. the middle one by the price shown, of an even number the cheaper of the middle two (of two products, the
    cheaper). The dearest of them costs more than 3 times the cheapest → `⚠ ความมั่นใจต่ำ: ช่วงราคากว้าง
    <lowest>–<highest>`;
@@ -89,10 +100,13 @@ Then hold the choice against the backup form: a line of `backup_prices.csv` that
 the product chosen costs more than twice that line's price in the row's unit → the search's products may be
 the dear end of the range (premium tanks, brass rails). Search the second term if the kind has not used it, and
 choose again among the products of both searches; still more than twice → keep it, with `⚠ ความมั่นใจต่ำ:
-แพงกว่าฟอร์มสำรอง <the line's price> เกิน 2 เท่า`. The form never prices a row the store prices: it only flags.
+แพงกว่าฟอร์มสำรอง <the line's price> เกิน 2 เท่า`. A second term that found only products ruled out (sets with
+parts the row does not name, another kind) is named so in the note: `คำที่สอง (<term>) ได้แต่ <what> จึงไม่นับ`,
+so no reader takes the price for one of them. The form never prices a row the store prices: it only flags.
 
 On rung 3 the order is: keep the products that match what the row states except its brand and the size being
-converted, take the nearest size among them, and among the products of that size the row's brand where there is
+converted (a door or window: of the row's or the model's colour first, when the store sells that type in it), take
+the nearest size among them, and among the products of that size the row's brand where there is
 one, then rules 1 to 4. Nearest is measured in what the table's middle column names. A steel
 thickness: the nearest at or above the row's; none → the nearest below, with `⚠ ความมั่นใจต่ำ` (a thinner product
 under-prices). A round bar or a wire has no wall: its diameter is its thickness, also when it is priced from
@@ -134,7 +148,7 @@ product to price from and the measure to convert by, with the arithmetic in the 
 | any other WPC or wood piece (a 5×10 slat, a 2.5×5 joist), and every aluminium tube | a box section of that material, nearest in perimeter | hollow: perimeter × wall × length, so a 5×10 from a 5×5 is × 1.5, not × 2 · solid: cross-section × length |
 | a steel tube, angle, plate, bar or wire | a steel section of the same kind, nearest in thickness; the store prices none of that kind → a flat bar or an angle nearest in thickness, and a tube only when it prices neither | weight: kg of the row × baht per kg of the priced section |
 | a cold-formed steel profile (a ready-made purlin, a ceiling channel) | the same profile, nearest in thickness (or in the weight its name gives), then in length | thickness (or weight) × length; a thinner row priced from a thicker profile comes out a little low (forming and coating do not shrink with the thickness) → `⚠ ความมั่นใจต่ำ` |
-| a ready-made aluminium door or window | a unit of the same type (a window from windows, a door from doors; sliding with a screen, louvre), nearest in area | baht per m² × the row's area |
+| a ready-made aluminium door or window | a unit of the same type (a window from windows, a door from doors; sliding with a screen, louvre; the number of panels the row states), of the colour the row or the model gives when the store sells that type in it, nearest in area among those; none of that colour → nearest in area among all, the note naming the colour priced | baht per m² × the row's area |
 | a rod, pipe or bar of the same section in another length | the same section | length |
 | a screw, nail or anchor of another length | the nearest length | nothing: the price per piece as it is |
 

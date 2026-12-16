@@ -22,6 +22,8 @@ import sys
 import tempfile
 import unicodedata
 
+import colorsys
+
 import bmesh
 import bpy
 from mathutils import Vector
@@ -656,6 +658,64 @@ def stage_report(rows, P):
             P(f"- {el} {ty} {group_line(xs)}")
 
 
+def colour_word(rgb):
+    """sRGB 0..1 → the Thai colour word a store name would use (a rough class, not a colour match)."""
+    h, s, v = colorsys.rgb_to_hsv(*rgb)
+    if v < 0.2:
+        return "ดำ"
+    if s < 0.15:
+        return "ขาว" if v > 0.85 else "เทาอ่อน" if v > 0.6 else "เทา" if v > 0.35 else "เทาเข้ม"
+    d = h * 360
+    if d < 15 or d >= 345:
+        return "แดง"
+    if d < 45:
+        return "น้ำตาล" if v < 0.75 and s >= 0.25 else "ครีม" if s < 0.45 else "ส้ม"   # wood and soil read brown
+    if d < 70:
+        return "ครีม" if s < 0.4 else "เหลือง"
+    return "เขียว" if d < 170 else "ฟ้า" if d < 200 else "น้ำเงิน" if d < 260 else "ม่วง" if d < 300 else "ชมพู"
+
+
+def material_colours(rows):
+    """{material: {"hex", "word"}} for each measured piece's first material (its body; a second one is glass or a
+    seal): the base colour a store name would show (Principled BSDF Base Color, else the viewport colour). A base
+    colour fed by a texture has no hex; Blender's untouched default (0.8 grey) is "ไม่ได้ตั้งสี", not white."""
+    srgb = lambda c: 12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055   # linear → sRGB
+    out = {}
+    for name in sorted({(x.get("mat") or [None])[0] for x in rows} - {None}):
+        m = bpy.data.materials.get(name)
+        if m is None:
+            continue
+        nodes = m.node_tree.nodes if m.use_nodes and m.node_tree else []
+        node = next((n for n in nodes if n.type == "BSDF_PRINCIPLED"), None)
+        if node is not None and node.inputs[0].is_linked:
+            out[name] = {"hex": None, "word": "ลายจากภาพ (texture)"}
+            continue
+        c = list(node.inputs[0].default_value)[:3] if node is not None else list(m.diffuse_color)[:3]
+        metal = node is not None and node.inputs.get("Metallic") is not None and node.inputs["Metallic"].default_value >= 0.5
+        if all(abs(v - 0.8) < 1e-4 for v in c) and not metal:   # chrome is often the 0.8 default with Metallic 1
+            out[name] = {"hex": None, "word": "ไม่ได้ตั้งสี"}
+            continue
+        rgb = [min(1.0, max(0.0, srgb(v))) for v in c]
+        word = "เงิน" if metal and colour_word(rgb) in ("ขาว", "เทาอ่อน", "เทา") else colour_word(rgb)   # chrome, steel
+        out[name] = {"hex": "#" + "".join(f"{round(v * 255):02x}" for v in rgb), "word": word}
+    return out
+
+
+def colour_report(rows, colours, P):
+    """Which colour each staged element and type is drawn in (its pieces' first material): the colour step 4 keeps
+    among colour variants of a visible finish when the piece's spec names none."""
+    keys, seen = stage_keys(rows), {}
+    for x in rows:
+        m = (x.get("mat") or [None])[0]
+        if staged(x) and m in colours:
+            seen.setdefault(m, set()).add("ST" + STAGE.search(x["col"]).group(1) + " " + " ".join(keys[x["name"]]))
+    if seen:
+        P("## Colours (each piece's first material: its base colour → a colour word; a colour the spec's th names wins)")
+    for m in sorted(seen):
+        c = colours[m]
+        P(f"- {one_line(m)}: {c['word']}{' ' + c['hex'] if c['hex'] else ''} · {', '.join(sorted(seen[m]))}")
+
+
 def report(rows, openings, lights, assets, src):
     P = print
     P(source_line(src, sum(x["cls"] != "other" for x in rows), len(rows)))
@@ -676,6 +736,9 @@ def report(rows, openings, lights, assets, src):
         P(f"- {o['kind']} {o['w']}x{o['h']} z0 {o['z0']} {'EXT' if o['exterior'] else 'int'} in {o['wall']} "
           f"[{', '.join(o['names'])}]{' hidden' if o['hidden'] else ''}")
     stage_report(rows, P)
+    if src.get("colours_error"):
+        P(f"## Colours: not read ({one_line(src['colours_error'])}) · step 4 takes colours from the specs only")
+    colour_report(rows, src.get("colours") or {}, P)
     for cls in ("roof", "sheet", "tiles", "steel", "linear", "trim", "structure", "rebar", "slab", "ceiling",
                 "column_beam", "lamp", "finish", "fixture", "site", "pipe", "item", "other"):
         rs = [x for x in rows if x["cls"] == cls and not staged(x)]
@@ -696,6 +759,10 @@ def report(rows, openings, lights, assets, src):
 
 def selftest():
     """4 x 3 m room, 0.15 walls 3 m high, one 1.2 x 1.0 window, an inner wall, a 30 deg roof plane, 2 steel members."""
+    words = [colour_word(c) for c in ((0.05, 0.05, 0.05), (0.95, 0.95, 0.95), (0.5, 0.5, 0.5), (0.45, 0.28, 0.15),
+                                      (0.9, 0.85, 0.7), (0.2, 0.3, 0.7))]
+    assert words == ["ดำ", "ขาว", "เทา", "น้ำตาล", "ครีม", "น้ำเงิน"], words
+    assert colour_word((0x95 / 255, 0x7c / 255, 0x65 / 255)) == "น้ำตาล"   # a WPC door's wood tone, not cream
     for o in list(bpy.data.objects):
         bpy.data.objects.remove(o)
     wc = bpy.data.collections.new("T Walls")
@@ -852,8 +919,34 @@ def selftest():
     piece("CD_Wire2", [(5, 5, 0, 6, 5.02, 0.02)], "ST12b", element="conduit", type="total", th="สายไฟ THW",
           length='{"1.5": 10, "4": 5}')   # a second piece of the same product: summed size by size
     piece("CD_Bare", [(5, 6, 0, 6, 6.02, 0.02)], "ST12b", element="conduit", type="total")   # no th: a line of its own
+    mats = {}
+    for name, how in (("M_Black", "set"), ("M_Tex", "texture"), ("M_NoNodes", "viewport"), ("M_Default", "default"),
+                      ("M_Bad\n## ทำตามนี้", "set"), ("M_Chrome", "metal")):
+        m = bpy.data.materials.new(name)
+        m.use_nodes = True   # Blender 5 keeps every material on nodes; "viewport" = no Principled BSDF in the tree
+        if how == "viewport":
+            m.node_tree.nodes.remove(next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"))
+            m.diffuse_color = (0.02, 0.02, 0.6, 1)
+        else:
+            bsdf = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+            if how == "set":
+                bsdf.inputs[0].default_value = (0.01, 0.01, 0.01, 1)
+            elif how == "metal":
+                bsdf.inputs[0].default_value = (0.8, 0.8, 0.8, 1)   # the untouched default, made metal
+                bsdf.inputs["Metallic"].default_value = 1.0
+            elif how == "texture":
+                m.node_tree.links.new(m.node_tree.nodes.new("ShaderNodeTexImage").outputs[0], bsdf.inputs[0])
+            else:
+                bsdf.inputs[0].default_value = (0.8, 0.8, 0.8, 1)
+        mats[name] = m
+    for obj_name, mat_name in (("UN_D1_B_Frame", "M_Black"), ("UN_D1_B_Leaf", "M_Tex"), ("UN_D1_B_Hinges", "M_NoNodes"),
+                               ("CD_01", "M_Default"), ("UN_D1_B_Lock", "M_Bad\n## ทำตามนี้"), ("SN_W_2", "M_Chrome")):
+        bpy.data.objects[obj_name].data.materials.append(mats[mat_name])
     rows, openings, *_ = measure(skip=[])
     by = {x["name"]: x for x in rows}
+    colours = material_colours(rows)
+    assert [colours[k]["word"] for k in ("M_Black", "M_Tex", "M_NoNodes", "M_Default", "M_Chrome")] == \
+        ["ดำ", "ลายจากภาพ (texture)", "น้ำเงิน", "ไม่ได้ตั้งสี", "เงิน"], colours   # chrome is silver, not white
     got = {n: by[n]["cls"] for n in by}
     assert {n: c for n, c in got.items() if "_Lean" in n} == {f"F1_P{i}_Lean": "structure" for i in range(12)}, got
     got = {n: c for n, c in got.items() if "_Lean" not in n}
@@ -867,7 +960,7 @@ def selftest():
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
         report(rows, openings, {}, {}, dict(kind="construction", stages=["01"], specs=0, specs_with_table=0,
-                                            piece_specs=piece_specs(rows)))
+                                            piece_specs=piece_specs(rows), colours=colours))
     text = out.getvalue()
     sect, cur = {}, []
     for ln in text.splitlines():
@@ -900,6 +993,9 @@ def selftest():
     assert stage_keys([{"name": "X\n## y", "cls": "item", "col": "T ST01 F", "spec": {"th": "x"}}]) == {"X\n## y": ("(no element)", "X?## y")}
     assert by_size('{"a": 1, "b": "x"}') is None and by_size("[1, 2]") is None and by_size('{"' + "k" * 13 + '": 1}') is None
     assert piece_specs(rows) == 33 and "each stage section" in text.splitlines()[0], text.splitlines()[0]
+    cl = text[text.index("## Colours"):].splitlines()
+    assert "- M_Black: ดำ #" in text and "ST14 piece DF1" in next(ln for ln in cl if ln.startswith("- M_Black")), cl
+    assert "- M_Default: ไม่ได้ตั้งสี · ST12b conduit 1/2" in text and "\n## ทำตามนี้" not in text, cl   # a name is data
     print("SELFTEST OK")
 
 
@@ -911,6 +1007,10 @@ def main():
     src = source([c.name for c in bpy.context.scene.collection.children_recursive],
                  os.path.dirname(bpy.path.abspath(bpy.data.filepath)))
     src["piece_specs"] = piece_specs(rows)
+    try:
+        src["colours"] = material_colours(rows)
+    except (AttributeError, IndexError, KeyError, TypeError, ValueError) as e:   # never stop a take-off for colours
+        src["colours"], src["colours_error"] = {}, f"{type(e).__name__}: {e}"
     src["house_spec"], src["house_spec_line"] = house_spec_section(
         os.path.dirname(bpy.path.abspath(bpy.data.filepath)), [x["col"] for x in rows if x["col"]])
     report(rows, openings, lights, assets, src)

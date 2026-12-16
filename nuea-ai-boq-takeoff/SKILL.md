@@ -144,7 +144,9 @@ counts the pieces the stage modelled: read `th` for what one bought unit is (a t
 also appear under `## Openings`, one per frame with its code (D1, W2) and size; a window's glass, sash and screens are
 in the unit its frame's `th` names, while a door's leaf, handle, hinges and stop have lines of their own. A piece in a
 stage with no `element` gets a line `(no element) <name>` with whatever spec it has (a second paint coat's `area`):
-read it like the others. The roof area is the `roof_tile` line (it carries the tiles per m² and the waste);
+read it like the others. `## Colours` (after the stages) names, per material, the colour the model draws it in
+(`ดำ`, `ขาว`, `น้ำตาล` …) and the stage lines that use it: step 4 keeps that colour among a product's colour
+variants when the piece's `th` names none (a colour `th` names wins). The roof area is the `roof_tile` line (it carries the tiles per m² and the waste);
 `(no element) RF_Tiles` measures the laid courses with their laps and is a cross-check only. A piece whose `element` is a word outside the
 contract's list (a base plate, anchor bolts, wall dowels, the setting-out area on the grid) still gets its line when it
 carries `th`: take its quantity from the spec (`count`, `length` or `area`; the geometry gives only areas and a piece
@@ -234,14 +236,32 @@ Ask where the prices come from, offering these three:
      the searches run, then on the first search page run `localStorage.setItem("nueaExt", <the script's text as a
      string>)`, and on every search page after it `await new Promise(r => setTimeout(r, 4500));
      eval(localStorage.getItem("nueaExt"))` (the wait is the 4 s). When the searches end, or stop,
-     `localStorage.removeItem("nueaExt")`, then check that `localStorage.getItem("nueaExt")` is `null` before closing the tab. A tool that
+     `localStorage.removeItem("nueaExt")`, then check that `localStorage.getItem("nueaExt")` is `null` before closing the tab
+     (and remove any other key this run stored there the same way).
+     **Out of stock: the user chooses.** While searching, keep a list of the rows whose size the store has only out
+     of stock (`หมดชั่วคราว`: no product of that size in stock, LADDER.md "Choosing among several products"). When the
+     searches end, before any price is written, ask the user once, in their language, with the list (row, the
+     out-of-stock product and its price, the nearest size in stock and its price): (ก) price it from the out-of-stock
+     product as the spec says, or (ข) price it from the nearest size in stock (rung 3); one answer for all, or row by
+     row. The note says which: `หมดชั่วคราว · ผู้ใช้เลือกราคาตามสเปก` or `ผู้ใช้เลือกขนาดใกล้เคียงที่มีของ: <the size
+     out of stock> หมดชั่วคราว`. A row whose kind has nothing in stock in any size takes the out-of-stock product with
+     `หมดชั่วคราว` and is not asked. A tool that
      cuts a long result short (Claude in Chrome's `browser_batch` keeps about 1,000 characters of each step) gets
      `window.NUEA_FILTER = "<the kind's word>";` before the script in the same call: it then returns
      `{filter, of, hits, from, rows}`: of the `of` products on the page, `hits` have a name holding every word given
      (spaces, case and `×` aside), and `rows` holds up to 7 of them from `from`; a name over 64 letters keeps its
      first 36 and last 27, where sizes, thicknesses and pack counts sit. `hits`
      above `from` + 7 → run it again on the same page with `window.NUEA_FROM = 7;` (then 14, 21 … until `from` + 7 reaches `hits`) beside the filter,
-     and choose among all the hits. Filter by the kind only (`อ่างล้างหน้า`,
+     and choose among all the hits. A word that starts or ends with a figure matches whole numbers only (`4 นิ้ว`
+     no longer finds a `541` model code, `1/2` no longer finds `1 1/2`), and `1000` finds `1,000`. A page of many
+     colours (tiles, wire, paint, frames) gets `window.NUEA_FOLD = "<colour word>";` beside the filter, the colour
+     the row's `th` names, else the model's (`## Colours`) for a finish you see (LADDER.md rule 2: not pipes,
+     conduit or wire), or `true` when neither names one or the model says `ไม่ได้ตั้งสี` / `ลายจากภาพ`; a colour that stores
+     name many ways is given as a family, `"ไม้|โอ๊ก|สัก|วอลนัท"` for `สีไม้`, `"เงิน|โครเมียม|โครม|สเตนเลส|สแตนเลส|อะลูมิเนียม|อลูมิเนียม"` for a
+     metal the model draws (`เงิน`, a material with Metallic set): products that differ
+     only in colour come back as one row, the 9th field counting the colours folded (such a row shows noPrice and
+     outOfStock as 0 or 1), `hits` the rows after folding and `products` before, given only when they differ
+     (LADDER.md "Choosing among several products"). Filter by the kind only (`อ่างล้างหน้า`,
      never `อ่างล้างหน้า 40x32`): a size is written many ways and is judged by you on the rows returned. Pick the
      product that matches the row's spec (size, thickness, grade, length) by `LADDER.md` "Choosing among several
      products". Convert packs to the row's
@@ -382,9 +402,10 @@ This workbook has two more tabs after สรุปราคา (`scripts/instalm
   โครงสร้าง สถาปัตย สุขาภิบาล ไฟฟ้า: tell the user which ones and ask where they belong. A row that names its pieces
   (step 3) is placed by their stage instead: 1 footings to columns (ST01–ST05, ST03b), 2 roof (ST07), 3 walls (ST06
   brick), 4 plaster and its beads (ST06 plaster, bead), buried conduit and its boxes (ST12b conduit, flex, box) and
-  sanitary (ST16, but the water tank and the pump), 5 ceilings and tiles (ST08, ST11), 6 paint, doors and windows,
-  trim (ST09, ST10, ST13, ST14, ST15), 7 electrical points and wire, the water tank and pump, fixtures, extras and the
-  front (ST12, ST12b wire, ST16 water tank and pump, ST17–ST19); a section whose rows fall in more than one
+  sanitary (ST16, but the water tank and the pump), 5 ceilings and tiles, and the wire, pulled before the ceilings
+  close (ST08, ST11, ST12b wire), 6 paint, doors and windows,
+  trim (ST09, ST10, ST13, ST14, ST15), 7 electrical points, the water tank and pump, fixtures, extras and the
+  front (ST12, ST16 water tank and pump, ST17–ST19); a section whose rows fall in more than one
   instalment is listed row by row. A row is paid with the last stage its pieces name: keep conduit and wire, and
   each tank, on rows of their own. A row with `ซื้อครั้งเดียว` in its label (a material bought whole once for the
   house, takeoff-rules.md) is paid with the first stage instead. A row with no piece (`null`) is placed by its section's name: a section named
@@ -405,7 +426,7 @@ tile E6 included): each instalment's amount and payment match the printed lines,
 
 ### 7. Report
 Path of the workbook, the kind of model (`## Source`), whether it is the drawings' model (`NS model`, and `⚠ ไม่ตรงกับ
-เล่มแบบ` with its dates when the user chose to go on), what `boq_coverage.py` printed last, number of rows, total and บาท/ตร.ม. (and the `no price` figure: the rows the total does not hold yet, the same count as the card's `ยังไม่รวม`), price sources (how many price cells are highlighted for the user to ask a shop (`สืบราคาจากร้านค้าเอง`: the `ask a shop` figure `build_boq.py` prints) and how many rows took a backup price, with their sum in baht (the `backup prices` figure: reference prices to replace with a shop's own), and the rows and baht per source (the `ที่มาราคาวัสดุ` line: เทียบเท่า, ใกล้เคียง and ประกอบ are prices of another product or size than the drawing names, so say that and list the `⚠ ความมั่นใจต่ำ` rows; ประมาณ is the figure of something near the row's thing, so list those rows with what each figure is of), labour (where the rates came from, the `labour estimates` figure: how many rows carry `ค่าแรงประมาณ` and their sum, and the `labour to ask` figure: the yellow labour cells the total does not hold yet), the rows on promotion (the `promotions` figure: how many rows the store had cut by 20% or more, and their sum: those prices may rise when the promotion ends); with saved ไทวัสดุ prices: how many rows used them, the days they were seen, the last day the oldest is usable, and the rows left empty because the store had none on the day in `seen`: "ขอราคาวันนี้" searches those again), the `⚠` rows
+เล่มแบบ` with its dates when the user chose to go on), what `boq_coverage.py` printed last, the rows the user chose a price for because their size was out of stock (step 4, and which way), number of rows, total and บาท/ตร.ม. (and the `no price` figure: the rows the total does not hold yet, the same count as the card's `ยังไม่รวม`), price sources (how many price cells are highlighted for the user to ask a shop (`สืบราคาจากร้านค้าเอง`: the `ask a shop` figure `build_boq.py` prints) and how many rows took a backup price, with their sum in baht (the `backup prices` figure: reference prices to replace with a shop's own), and the rows and baht per source (the `ที่มาราคาวัสดุ` line: เทียบเท่า, ใกล้เคียง and ประกอบ are prices of another product or size than the drawing names, so say that and list the `⚠ ความมั่นใจต่ำ` rows; ประมาณ is the figure of something near the row's thing, so list those rows with what each figure is of), labour (where the rates came from, the `labour estimates` figure: how many rows carry `ค่าแรงประมาณ` and their sum, and the `labour to ask` figure: the yellow labour cells the total does not hold yet), the rows on promotion (the `promotions` figure: how many rows the store had cut by 20% or more, and their sum: those prices may rise when the promotion ends); with saved ไทวัสดุ prices: how many rows used them, the days they were seen, the last day the oldest is usable, and the rows left empty because the store had none on the day in `seen`: "ขอราคาวันนี้" searches those again), the `⚠` rows
 with the question each one needs answered, rows left out on purpose, things that have no row, what is excluded
 (fence, landscape, air conditioning, utility meters, …), when step 6b ran, each instalment's share of the work and the sections placed
 with `⚠` in แบ่งงวด, and, as the last lines of the report, in the user's

@@ -33,9 +33,10 @@ BY_STAGE = {"ST00": 1, "ST01": 1, "ST02": 1, "ST03": 1, "ST03b": 1, "ST04": 1, "
             "ST16": 4, "ST08": 5, "ST11": 5, "ST09": 6, "ST10": 6, "ST13": 6, "ST14": 6, "ST15": 6,
             "ST12": 7, "ST12b": 7, "ST17": 7, "ST18": 7, "ST19": 7}
 # (stage, element[, type]) first. A QS check moved buried conduit and its boxes to 4 (laid and photographed before
-# plaster; the wire stays 7) and the water tank and pump to 7 (set and tested last; septic and grease tanks stay 4)
+# plaster; the wire goes to 5, pulled before the ceilings close, 1.8.2) and the water tank and pump to 7 (set and
+# tested last; septic and grease tanks stay 4)
 BY_STAGE_ELEMENT = {("ST06", "plaster"): 4, ("ST06", "bead"): 4, ("ST12b", "conduit"): 4, ("ST12b", "flex"): 4,
-                    ("ST12b", "box"): 4, ("ST16", "tank", "water"): 7, ("ST16", "pump"): 7,
+                    ("ST12b", "box"): 4, ("ST12b", "wire"): 5, ("ST16", "tank", "water"): 7, ("ST16", "pump"): 7,
                     ("ST06", "steel"): 2}   # the wall plate (อะเส) carries the roof: paid with the roof frame
 
 CHECKS = {   # (what to check, how to see it) · drafted by a QS reviewer, the first line per instalment is the clip's
@@ -77,6 +78,7 @@ CHECKS = {   # (what to check, how to see it) · drafted by a QS reviewer, the f
         ("ให้ผู้ควบคุมงานยืนยันผลอัดน้ำทดสอบท่อ", "ผู้ควบคุมงานเซ็นยืนยัน")],
     5: [("เคาะกระเบื้อง ถ้าเสียงโปร่งแปลว่าปูนใต้กระเบื้องไม่เต็ม", "ไม้เคาะหรือเหรียญ · ฟังเสียง"),
         ("พื้นห้องน้ำลาดลงท่อ เทน้ำแล้วไหลลงหมด ไม่ขัง", "เทน้ำทดสอบ"),
+        ("ก่อนปิดฝ้า สายไฟร้อยครบทุกวงจร ขนาดสายตามแบบ", "แบบไฟฟ้า · ดูม้วนสาย · รูปถ่าย"),
         ("ฝ้าเรียบได้ระดับ ไม่เป็นคลื่น แนวต่อไม่เห็นชัด", "ดูด้วยตา · ส่องไฟเฉียง"),
         ("ร่องยาแนวกระเบื้องเสมอกัน ไม่มีกระเบื้องแตกหรือบิ่น", "ดูด้วยตา"),
         ("ลายและสีกระเบื้องตรงกับที่เลือกไว้ในสัญญา", "สเปกในสัญญา · ใบส่งของ"),
@@ -165,7 +167,7 @@ def keys_stage(keys, first=False):
     return (min(ns) if first else max(ns)) if ns else None
 
 
-WIRE = ("สายไฟ", "สายนำสัญญาณ", "สายเคเบิล")   # wire a conduit stage holds is pulled last, paid with the points (7)
+WIRE = ("สายไฟ", "สายนำสัญญาณ", "สายเคเบิล")   # wire a conduit stage holds is pulled before the ceilings close (5)
 
 
 def row_stage(sheet_no, section, label, keys):
@@ -173,7 +175,7 @@ def row_stage(sheet_no, section, label, keys):
     n = keys_stage(keys, first=ONCE in str(label))
     lab = re.sub(r"^\s*ค่าแรง(งาน)?\s*(เดิน|ร้อย)?\s*", "", str(label))   # the wire's own labour row too
     if n == 4 and keys and all(k.startswith("ST12b ") for k in keys) and lab.startswith(WIRE):
-        n = 7
+        n = 5
     return (n, "") if n else stage_of(sheet_no, section, label if is_wall(sheet_no, section) else None)
 
 

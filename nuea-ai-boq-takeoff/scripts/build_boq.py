@@ -940,15 +940,15 @@ def selftest():
             ks(["ST03b termite_area TM"]), ks(["ST19 piece FR_B1"]), ks(None), ks(["ST99 piece X"])] == [1, 3, 4, 6, 1, 7, None, None]
     assert ks(["ST06 masonry WL", "ST06 plaster PL1"]) == 4 and ks(["ST01 concrete F1", "ST99 piece X"]) is None
     assert [ks(["ST12b conduit 1/2"]), ks(["ST12b box EL9"]), ks(["ST12b wire 2.5"]), ks(["ST16 tank water"]),
-            ks(["ST16 tank septic"]), ks(["ST16 pump PUMP"]), ks(["ST16 pipe W_2"])] == [4, 4, 7, 7, 4, 7, 4]
+            ks(["ST16 tank septic"]), ks(["ST16 pump PUMP"]), ks(["ST16 pipe W_2"])] == [4, 4, 5, 7, 4, 7, 4]
     assert ks(["ST06 bead BD1"]) == 4 and ks(["ST06 steel AS"]) == 2 and ks(["ST12b conduit total CD_Wire"]) == 4
     assert ks(["ST16 tank water SN_Tank"]) == 7 and ks(["ST16 tank septic SN_Septic"]) == 4   # a split key keeps its rule
     rs = instalments.row_stage
-    assert rs(3, "x", "สายไฟ THW ขนาด 2.5 ตร.มม.", ["ST12b conduit total CD_Wire"])[0] == 7
-    assert rs(3, "x", "สายนำสัญญาณ RG6", ["ST12b conduit total CD_Coax"])[0] == 7
+    assert rs(3, "x", "สายไฟ THW ขนาด 2.5 ตร.มม.", ["ST12b conduit total CD_Wire"])[0] == 5
+    assert rs(3, "x", "สายนำสัญญาณ RG6", ["ST12b conduit total CD_Coax"])[0] == 5
     assert rs(3, "x", "กิ๊บจับท่อ CC20", ["ST12b conduit total CD_Clips"])[0] == 4
-    assert rs(3, "x", "ค่าแรงเดินสายไฟ THW 2.5", ["ST12b conduit total CD_Wire"])[0] == 7
-    assert rs(3, "x", "ค่าแรง เดินสายไฟ THW 4", ["ST12b conduit total CD_Wire"])[0] == 7
+    assert rs(3, "x", "ค่าแรงเดินสายไฟ THW 2.5", ["ST12b conduit total CD_Wire"])[0] == 5
+    assert rs(3, "x", "ค่าแรง เดินสายไฟ THW 4", ["ST12b conduit total CD_Wire"])[0] == 5
     assert rs(3, "x", "ท่อร้อยสายไฟ PVC 20 มม.", ["ST12b conduit 20"])[0] == 4
     # the table as DECISIONS.md ADR-007 item 6 states it, stage by stage
     adr = {1: "ST00 ST01 ST02 ST03 ST03b ST04 ST05", 2: "ST07", 3: "ST06", 4: "ST16", 5: "ST08 ST11",

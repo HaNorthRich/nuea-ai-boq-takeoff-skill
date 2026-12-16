@@ -33,7 +33,11 @@ and its source: `"ฐาน 14 ชิ้น × 1.00×1.00×0.30 = 4.2 → 4.5"` 
 - Rebar sold in 10 m bars: `ceil(m × factor / 10)`; factor 1.10 main bars (laps), 1.05 mats and offcuts. Stirrups:
   count `(L / s + 1)` × stirrup length (0.20×0.40 beam ≈ 1.06 m, 0.20×0.20 column ≈ 0.75 m). Modelled rebar
   (`members`, or a stage line's `length`): `bar≈6mm` = RB6, `≈12mm` = DB12; the length is the bars as modelled,
-  hooks included. The longest modelled piece (its largest dimension in `takeoff.json`) decides the factor: no
+  hooks included. The longest single bar decides the factor: one bar's length from the stage's spec (the longest
+  `cut` or `len`; a line's `length` ÷ `count` only when its bars are all one length: an average hides the long one),
+  else the largest dimension in `takeoff.json` of a piece that is one bar; none known → × 1.10 and
+  `⚠ ตรวจแผนตัดเหล็ก`; a piece
+  drawn as many bars (a row of stirrups or ties, a mat) is not one bar and its object length decides nothing: no
   longer than half the stock (5 m), two or more pieces come out of one bar: × 1.05 (offcuts); longer, each piece
   leaves the rest of its stock bar as offcut (8.1 m from 10 m wastes 1.9 m): × 1.10 and `⚠ ตรวจแผนตัดเหล็ก`, since
   a real cut plan needs each bar's length, which `takeoff.md` does not list. Runs longer than the stock need laps
@@ -60,8 +64,8 @@ rows: the material in packs and the labour in m² (the material row's labour emp
 | boards (gypsum, cement, fibre) | sheets = area ÷ sheet area × 1.05, not the spec's piece count | m² |
 | wire THW ≤ 4 mm² | 100 m rolls, from the route length the spec gives (its drops included, no extra); larger sizes by the metre | m |
 | screws, clips, rivets | pieces (`ตัว`) in step 3; step 4 turns the row into boxes or packs of the product chosen and rewrites its quantity, unit and note | — |
-| wire mesh | m² (area × 1.10 for laps) in step 3; step 4 turns it into whole sheets or rolls of the product chosen, one row for the house (`ซื้อครั้งเดียว`) | m² |
-| fill (`ดินถม`) | the model's compacted volume × 1.25 for loose soil bought by the truck, `⚠ ค่าเผื่อยุบตัว ปรับตามดินจริง` | m³ |
+| wire mesh | m² (area × 1.10 for laps) in step 3; step 4 turns it into whole sheets or rolls of the product chosen, one row for the house (`ซื้อครั้งเดียว`). Its labour stays per m² laid: per sheet or roll it is the rate × the m² laid (no lap allowance) ÷ the sheets or rolls, with that arithmetic in the note | m² |
+| fill (`ดินถม`) | the soil bought: the model's compacted volume × 1.25 for loose soil by the truck, `⚠ ค่าเผื่อยุบตัว ปรับตามดินจริง`; the labour of filling and compacting is paid on the compacted volume, so it is a row of its own (`ค่าแรงถมบดอัด`, the model's m³), never the rate on the bought m³ | m³ |
 | steel and aluminium sections | 6 m sticks (or the stated length) | kg or m |
 
 ## Work with no piece
@@ -157,6 +161,9 @@ excluded.
 - Nothing is counted twice: a lump sum (`งานเตรียม`) holds no work a row already counts (digging, backfill); a
   `นั่งร้าน` row is left out (`left_out` with the reason) when the labour line used already includes scaffolding
   (`labour_rates.csv` 2.8.x painting: `รวมค่านั่งร้าน`); a material price that includes fixing takes no separate labour.
+  Termite injection heads and their caps are in the termite system's price (the termite contractor does not charge
+  them apart): their pieces go in `excluded` with `รวมในราคาระบบท่อกันปลวก`, never a row of their own. The water
+  tank and its pump are two rows, each priced alone: a store set of a tank with a pump prices neither.
 - Every object under `## other` in `takeoff.md` is assigned to a row or dismissed in one line (cars, plants: not BOQ).
 - Every work category the house has appears, and things left out are named in `notes` (fence, landscape, AC, …).
 - Rows with `⚠` are listed in the report with the question the user or the engineer must answer.
