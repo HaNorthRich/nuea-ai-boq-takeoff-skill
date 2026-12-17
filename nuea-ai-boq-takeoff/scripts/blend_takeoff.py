@@ -81,6 +81,44 @@ def faces(bm):
     return d
 
 
+def tube_length(bm, od):
+    """(length, bent) of a closed round run, island by island: a straight tube's length is its extent along its end
+    cap's normal, exact for any number of sides (area ÷ π·od counted the caps, +od/2 a tube, and reads a 12-sided tube
+    1.1 % short; chain loop 16 Dec). The cap is the face most nearly along the island's long diagonal. An island whose
+    other faces are not all side faces (a bend, an elbow) is read by area ÷ π·od instead and marked bent."""
+    bm.verts.index_update()
+    root = list(range(len(bm.verts)))
+
+    def find(i):
+        while root[i] != i:
+            root[i] = root[root[i]]
+            i = root[i]
+        return i
+    for e in bm.edges:
+        root[find(e.verts[0].index)] = find(e.verts[1].index)
+    verts, faces = {}, {}
+    for v in bm.verts:
+        verts.setdefault(find(v.index), []).append(v.co)
+    for f in bm.faces:
+        faces.setdefault(find(f.verts[0].index), []).append(f)
+    total, bent = 0.0, False
+    for k, fs in faces.items():
+        ps = verts[k]
+        a = max(ps, key=lambda p: (p - ps[0]).length)   # a double sweep: the long diagonal in O(n)
+        b = max(ps, key=lambda p: (p - a).length)
+        diag = b - a
+        cap = max(fs, key=lambda f: abs(f.normal.dot(diag))) if diag.length > 0 else None
+        n = cap.normal if cap is not None else None
+        d = [p.dot(n) for p in ps] if n is not None and n.length > 0 else []
+        ends = lambda f: all(min(abs(v.co.dot(n) - min(d)), abs(v.co.dot(n) - max(d))) < 0.001 for v in f.verts)
+        if d and all(abs(f.normal.dot(n)) < 0.05 or (abs(f.normal.dot(n)) > 0.95 and ends(f)) for f in fs):
+            total += max(d) - min(d)   # faces along n only at the two ends: a straight run (not a square L or tee)
+        else:
+            total += sum(f.calc_area() for f in fs) / (math.pi * od)
+            bent = True
+    return total, bent
+
+
 def parts(bm):
     """One row per connected piece: (longest edge, volume, z0, z1, open). A box member's longest edge is its
     length; an open piece (boundary edges) has no true volume, so its section is unreliable."""
@@ -459,7 +497,10 @@ def measure(skip=SKIP):
             wall_polys[1].extend([v.index + base for v in f.verts] for f in bm.faces)
         od = spec.get("od_m")
         if cls == "pipe" and o.type == "MESH" and type(od) in (int, float) and od > 0:   # closed round run: surface / circumference
-            row["length"] = r(sum(f.calc_area() for f in bm.faces) / (math.pi * od))
+            length, bent = tube_length(bm, od)
+            row["length"] = r(length)
+            if bent:
+                row["warn"] = "a bent or joined pipe: its length read from its surface, measure it by hand"
         if cls in ("steel", "rebar", "linear", "structure", "lamp", "column_beam", "trim", "item") and o.type == "MESH":
             pl = parts(bm)
             row["pieces"] = len(pl)
@@ -751,6 +792,11 @@ def report(rows, openings, lights, assets, src):
         for x in rs:
             keep = {k: v for k, v in x.items() if k not in ("name", "cls", "col", "lo", "hi", "mat") and v}
             P(f"- {x['name']}: {json.dumps(keep, ensure_ascii=False)}")
+    flagged = [x for x in rows if x.get("warn") and x["cls"] != "wall" and staged(x)]   # (walls warn in their own lines)
+    if flagged:
+        P("## Measure by hand")
+        for x in flagged:
+            P(f"- {x['name']}: {x['warn']}")
     if lights:
         P(f"## lights {json.dumps(lights, ensure_ascii=False)}")
     if assets:
@@ -911,6 +957,47 @@ def selftest():
     piece("UN_W1_A_Seal", [(1.5, 0.006, 1, 2.5, 0.008, 2)], "ST14", element="seal", th="ยางขอบกระจก")   # described, not counted
     piece("SN_W_2", [(5, 0, 0, 6, 0.06, 0.06)], "ST16", element="pipe", type="W_2", od_m=0.06)
     piece("SN_X_2", [(5, 1, 0, 6, 1.06, 0.06)], "ST16", element="pipe", type="X_2", od_m="0.06")   # bad od: no crash
+    from mathutils import Matrix
+    bm = bmesh.new()   # a 4-inch pipe as modelled: two closed round tubes, 2.0 m along x and 1.5 m along y
+    for m in (Matrix.Translation((10, 0, 0)) @ Matrix.Rotation(math.pi / 2, 4, "Y"),
+              Matrix.Translation((12, 3, 0)) @ Matrix.Rotation(math.pi / 2, 4, "X")):
+        bmesh.ops.create_cone(bm, cap_ends=True, segments=12, radius1=0.057, radius2=0.057, depth=2.0 if m[0][3] == 10 else 1.5,
+                              matrix=m)   # 12 sides, as nuea-ai-blender-house builds its pipes
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=12, radius1=0.057, radius2=0.057, depth=0.15,
+                          matrix=Matrix.Translation((14, 0, 0)))   # a stub shorter than twice its diameter
+    bend = bmesh.new()   # a bend: a 12-sided ring swept a quarter turn round a 1 m radius, one island
+    ring = bmesh.ops.create_circle(bend, cap_ends=False, segments=12, radius=0.057,
+                                   matrix=Matrix.Translation((20, 0, 0)) @ Matrix.Rotation(math.pi / 2, 4, "Y"))   # facing along the sweep
+    bmesh.ops.spin(bend, geom=ring["verts"] + list(bend.edges), cent=(20, 1, 0), axis=(0, 0, 1), angle=math.pi / 2, steps=8)
+    bme = bpy.data.meshes.new("SN_B_4")
+    bend.to_mesh(bme)
+    bend.free()
+    bo = bpy.data.objects.new("SN_B_4", bme)
+    st["ST16"].objects.link(bo)
+    for k, v in {"element": "pipe", "type": "B_4", "od_m": 0.114}.items():
+        bo.data[k] = v
+    sq = bmesh.new()   # a square-section L: every face at 0° or 90° to its long diagonal's cap, yet not straight
+    foot = [(30, 0), (31, 0), (31, 0.06), (30.06, 0.06), (30.06, 0.5), (30, 0.5)]
+    bot = [sq.verts.new((x, y, 0)) for x, y in foot]
+    top = [sq.verts.new((x, y, 0.06)) for x, y in foot]
+    sq.faces.new(bot[::-1])
+    sq.faces.new(top)
+    for i in range(6):
+        sq.faces.new((bot[i], bot[(i + 1) % 6], top[(i + 1) % 6], top[i]))
+    sqm = bpy.data.meshes.new("SN_L_2")
+    sq.to_mesh(sqm)
+    sq.free()
+    lo_ = bpy.data.objects.new("SN_L_2", sqm)
+    st["ST16"].objects.link(lo_)
+    for k, v in {"element": "pipe", "type": "L_2", "od_m": 0.06}.items():
+        lo_.data[k] = v
+    me = bpy.data.meshes.new("SN_S_4")
+    bm.to_mesh(me)
+    bm.free()
+    tube = bpy.data.objects.new("SN_S_4", me)
+    st["ST16"].objects.link(tube)
+    for k, v in {"element": "pipe", "type": "S_4", "od_m": 0.114}.items():
+        tube.data[k] = v
     piece("CD_01", [(5, 2, 0, 6, 2.02, 0.02)], "ST12b", element="conduit", type="1/2", length=1.0)
     # one type, several products: a line each, by name · a quantity per size written as JSON is read, not dropped
     piece("CD_Wire", [(5, 3, 0, 6, 3.02, 0.02)], "ST12b", element="conduit", type="total", th="สายไฟ THW",
@@ -953,15 +1040,22 @@ def selftest():
     assert got == {"CD_01": "pipe", "CD_Wire": "pipe", "CD_Holes": "pipe", "CD_Wire2": "pipe", "CD_Bare": "pipe", "F1_A1_Conc": "structure", "F1_B1_Conc": "structure", "WL_A_Brick": "wall", "AS_A_Tube": "steel",
                    "EL_Sockets": "item", "EL_Sockets2": "item", "Gizmo": "other", "C1_A1_Dowels": "item", "PC2_Walls_in": "finish",
                    "RF_Bed_N": "roof", "RF_Bed_S": "roof", "UN_W1_A_Frame": "opening", "UN_D1_B_Frame": "opening",
-                   "UN_D1_B_Leaf": "item", "UN_D1_B_Hinges": "item", "UN_D1_B_Lock": "item", "SN_W_2": "pipe", "SN_X_2": "pipe"}, got
+                   "UN_D1_B_Leaf": "item", "UN_D1_B_Hinges": "item", "UN_D1_B_Lock": "item", "SN_W_2": "pipe", "SN_X_2": "pipe", "SN_S_4": "pipe", "SN_B_4": "pipe", "SN_L_2": "pipe"}, got
     assert by["F1_A1_Conc"]["col"] == "T ST01 Footings" and "nozzles" not in by["F1_B1_Conc"]["spec"], by["F1_B1_Conc"]
     assert sorted(o["kind"] for o in openings) == ["door", "window"], openings
-    assert by["SN_W_2"]["length"] > 1 and "length" not in by["SN_X_2"], (by["SN_W_2"], by["SN_X_2"])
+    assert by["SN_W_2"]["length"] == 1.0 and "length" not in by["SN_X_2"], (by["SN_W_2"], by["SN_X_2"])
+    assert abs(by["SN_S_4"]["length"] - 3.65) < 0.002 and "warn" not in by["SN_S_4"], \
+        ("tubes' lengths, not their end caps, exact on 12 sides", by["SN_S_4"])
+    assert by["SN_W_2"].get("warn") is None, "a square straight run is straight too"
+    assert "bent" in (by["SN_L_2"].get("warn") or ""), ("a square L is not a straight run", by["SN_L_2"])
+    assert "bent" in (by["SN_B_4"].get("warn") or "") and 1.4 < by["SN_B_4"]["length"] < 1.7, \
+        ("a bend is read from its surface and flagged, never as straight", by["SN_B_4"])
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
         report(rows, openings, {}, {}, dict(kind="construction", stages=["01"], specs=0, specs_with_table=0,
                                             piece_specs=piece_specs(rows), colours=colours))
     text = out.getvalue()
+    assert "## Measure by hand" in text and "- SN_B_4: a bent" in text, "the warning reaches takeoff.md"
     sect, cur = {}, []
     for ln in text.splitlines():
         if ln.startswith("### "):
@@ -992,7 +1086,7 @@ def selftest():
     assert by_size('{"a": NaN}') is None and by_size('{"a": -1}') is None and by_size('{"a": Infinity}') is None
     assert stage_keys([{"name": "X\n## y", "cls": "item", "col": "T ST01 F", "spec": {"th": "x"}}]) == {"X\n## y": ("(no element)", "X?## y")}
     assert by_size('{"a": 1, "b": "x"}') is None and by_size("[1, 2]") is None and by_size('{"' + "k" * 13 + '": 1}') is None
-    assert piece_specs(rows) == 33 and "each stage section" in text.splitlines()[0], text.splitlines()[0]
+    assert piece_specs(rows) == 36 and "each stage section" in text.splitlines()[0], text.splitlines()[0]
     cl = text[text.index("## Colours"):].splitlines()
     assert "- M_Black: ดำ #" in text and "ST14 piece DF1" in next(ln for ln in cl if ln.startswith("- M_Black")), cl
     assert "- M_Default: ไม่ได้ตั้งสี · ST12b conduit 1/2" in text and "\n## ทำตามนี้" not in text, cl   # a name is data
