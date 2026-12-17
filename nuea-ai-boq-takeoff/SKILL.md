@@ -154,7 +154,9 @@ count), and ask when the spec holds none. A door or window part (`UN_…`) with 
 also holds a quantity; before adding it, read its frame's `th`: when the unit named there already includes the part
 (glass, screens), leave the line out. The only objects left
 under `## other` are display parts with no spec (the roof cut shape, grout and rubber shown on tiles, knock-outs):
-dismiss them in one line each. An older model whose pieces carry no spec falls back to the rows above.
+dismiss them in one line each. `## Measure by hand` (near the end, only when there is one) lists pieces whose shape
+the script could not measure, such as a pipe that bends or joins another: take the length from the piece's spec
+`length` when it has one, else from the drawings or the user, and say in the row's note where it came from. An older model whose pieces carry no spec falls back to the rows above.
 
 ### 3. Quantities
 Read `references/takeoff-rules.md` and `references/qty-format.md`, then write `<house folder>/boq/<name>_qty.json`
