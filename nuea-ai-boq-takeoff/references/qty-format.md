@@ -1,7 +1,31 @@
 # Quantity file format (`<house>_qty.json`)
 
-One JSON file per house. `build_boq.py` reads it, checks it, and builds the workbook. Worked example with 153 rows:
-`examples/ep7_house_qty.json`.
+One JSON file per house. `make_qty.py` writes it, `build_boq.py` checks it and builds the workbook. Do not edit it: the next
+run of `make_qty.py` writes it again. Changes go in `overrides.json`.
+
+## overrides.json (the user's changes)
+
+```json
+{"set": {"ปั๊มน้ำอัตโนมัติแรงดันคงที่ 250 W": {"price": 7900, "from": "ใบเสนอราคาร้านเอ.xlsx"},
+         "ดินถม (ซื้อ เผื่อยุบตัว)": {"qty": 30, "price": 350, "note": "ราคาต่อ ลบ.ม. รวมส่ง ตามที่ผู้รับเหมาบอก"}},
+ "drop": {"ฉนวนใยแก้ว 3 นิ้ว (75 มม.) ปูบนฝ้า": "ลูกค้าไม่เอาฉนวน"},
+ "add": [{"section": "out", "label": "รั้วบล็อกสูง 1.80 ม.", "qty": 42, "unit": "ม.", "price": 1800, "labour": 0, "from": "ผู้รับเหมา", "note": "วัดจากผังบริเวณ"}],
+ "out_of_stock": "spec"}
+```
+
+| Key | Meaning |
+|---|---|
+| `set` | Changes to a row, by its label copied letter for letter: any of `qty`, `unit`, `price`, `labour`, `note` (why), `from` (the list a price came from), `owner` (`"ลูกค้า"`: the owner buys it). A `qty` also answers the program's question about that row |
+| `drop` | Rows to leave out, each with the reason |
+| `add` | Rows the program did not write. `section`: `prep` `foot` `beam` `slab` `col` `roof` `wall` `ceil` `floor` `open` `paint` `deco` `out` `clean` · `drain` `water` `tank` `san` · `elec` `wire` `earth`. `pieces`: the model pieces it counts, as `boq_coverage.py` names them |
+| `out_of_stock` | When the size a row needs is sold out: `"spec"` that size's price, `"near"` the nearest size in stock, or per row `{"<row label>": "spec", "*": "near"}` |
+
+A label that is not in the file, or a word this table does not have, stops the run and says which: nothing is skipped in silence.
+Two rows of one name: the second carries its piece in brackets (`คิ้วตัวจบ [ST11 trim B]`), and that is its label.
+
+## The file
+
+Worked example with 153 rows: `examples/ep7_house_qty.json`.
 
 ```json
 {
@@ -52,8 +76,7 @@ One JSON file per house. `build_boq.py` reads it, checks it, and builds the work
 - A row labelled `คอนกรีต…` in `ลบ.ม.` is ready-mix: quantity in steps of 0.5.
   A site-mix row (`ผสมเอง` in its label) is under 0.5, or holds several pours each under 0.5 with
   `<n> ครั้ง ใหญ่สุด <m³>` in its note.
-- A quantity in a counted unit (ถุง, กล่อง, เส้น, ชุด …) is whole, and wire mesh is never in m²: step 4 turns pieces and
-  m² into the packs, sheets and rolls of the product chosen (`boq_coverage.py` warns in step 3).
+- A quantity in a counted unit (ถุง, กล่อง, เส้น, ชุด …) is whole, and wire mesh is never in m².
 - `ซื้อครั้งเดียว` in a label: the row is a material bought whole once for the house; the instalment tab pays it with the
   first stage its keys name.
 - `ผู้จัดหา` is `"ลูกค้า"` or absent. Such a row shows `(ลูกค้าจัดหา)`: its material value stays out of the total and is

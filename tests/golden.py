@@ -11,7 +11,8 @@ measured headless by scripts/blend_takeoff.py. The golden holds, per stage line 
 stage wrote; the Source and House spec lines; the openings. With --house: what `nuea_state.py model` says (is it the
 drawings' model?) and, when the house has drawings, coverage against the A-02 materials. A fixture quantity file
 (fixture_qty.json: one row per piece key, quantity 1, fixed prices) is written by make and proves the coverage check and
-the workbook's totals and instalments; it is not a priced BOQ. BLENDER = the Blender executable (default: macOS app).
+the workbook's totals and instalments; it is not a priced BOQ. "rows" is the quantity file make_qty.py writes for the
+model before any store search (label: quantity, unit, the form's price, labour rate): a changed rule shows here row by row. BLENDER = the Blender executable (default: macOS app).
 """
 import json
 import os
@@ -30,6 +31,7 @@ sys.path.insert(0, SCRIPTS)
 import boq_coverage  # noqa: E402
 import build_boq  # noqa: E402
 import instalments  # noqa: E402
+import make_qty  # noqa: E402
 
 
 def spec_of(model, house=None):
@@ -135,6 +137,9 @@ def model_check(house, model):
 def run(model, house):
     takeoff, md = take_off(model, house)
     got = {"summary": summary(takeoff, md)}
+    qty = make_qty.build(takeoff)[0]
+    got["rows"] = {r[0]: [r[1], r[2], r[3], r[4]] for s in qty["sheets"] for c in s["sections"] for r in c["rows"]}
+    got["floor_area"] = qty["floor_area"]
     if house:
         got["model"] = model_check(house, model)
     specs_path = os.path.join(house, "drawings", "exports", "model_specs.json") if house else None
@@ -185,7 +190,7 @@ def main(argv):
     if bad:
         print(f"golden differs ({len(bad)}):\n" + "\n".join(bad[:60]))
         sys.exit(1)
-    print(f"golden ok: {len(got['summary']['keys'])} keys · model {got.get('model', '–')} · total {got['totals']['total']:,.2f}")
+    print(f"golden ok: {len(got['summary']['keys'])} keys · {len(got['rows'])} rows · model {got.get('model', '–')} · total {got['totals']['total']:,.2f}")
 
 
 if __name__ == "__main__":

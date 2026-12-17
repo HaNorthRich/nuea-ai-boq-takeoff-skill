@@ -167,15 +167,16 @@ def keys_stage(keys, first=False):
     return (min(ns) if first else max(ns)) if ns else None
 
 
-WIRE = ("สายไฟ", "สายนำสัญญาณ", "สายเคเบิล")   # wire a conduit stage holds is pulled before the ceilings close (5)
+WIRE = ("สายไฟ", "สายนำสัญญาณ", "สายเคเบิล")   # pulled before the ceilings close (5), whichever electrical stage holds it
+BOXES = ("กล่องพักสาย", "บล็อกฝัง")   # set with the conduit, before the plaster (4)
 
 
 def row_stage(sheet_no, section, label, keys):
     """(instalment, warning) of one BOQ row: its pieces' stage when it names them, else the word rules."""
     n = keys_stage(keys, first=ONCE in str(label))
     lab = re.sub(r"^\s*ค่าแรง(งาน)?\s*(เดิน|ร้อย)?\s*", "", str(label))   # the wire's own labour row too
-    if n == 4 and keys and all(k.startswith("ST12b ") for k in keys) and lab.startswith(WIRE):
-        n = 5
+    if n in (4, 7) and keys and all(k.startswith(("ST12 ", "ST12b ")) for k in keys):
+        n = 5 if lab.startswith(WIRE) else 4 if lab.startswith(BOXES) else n
     return (n, "") if n else stage_of(sheet_no, section, label if is_wall(sheet_no, section) else None)
 
 

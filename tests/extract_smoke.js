@@ -21,6 +21,14 @@ global.window = {};
 const plain = JSON.parse(eval(src));
 assert.ok(Array.isArray(plain) && plain.length === 20, 'no filter: the first 20 rows, as before');
 
+// 17 Dec: goods with a tier price and no other price come worded "<n> ชิ้นขึ้นไป"; they read as "no price" until 1.8.4
+const tier = { innerText: 'x', parentElement: { parentElement: null, innerText:
+  ['GIANT KINGKONG', 'โบลท์หัวหกเหลี่ยมพร้อมนอต M10 x 50 มม. (แพ็ก 10 ชุด)', 'รหัสสินค้า: 60434235', '10\u00a0ชิ้นขึ้นไป', '50', '/ Pack', '1 ชิ้น', '53', '/ Pack', 'ใส่รถเข็น'].join('\n') } };
+links.unshift(tier);
+window.NUEA_RAW = true;
+assert.deepStrictEqual(eval(src)[0].slice(0, 6), ['60434235', 'โบลท์หัวหกเหลี่ยมพร้อมนอต M10 x 50 มม. (แพ็ก 10 ชุด)', null, null, 'Pack', { qty: 10, price: 50, single: 53 }]);
+links.shift();
+
 window.NUEA_FILTER = 'อ่างล้างหน้า 40X32';   // case, spaces and × aside
 const p1 = JSON.parse(eval(src));
 assert.strictEqual(window.NUEA_FILTER, undefined, 'the filter is cleared after one run');

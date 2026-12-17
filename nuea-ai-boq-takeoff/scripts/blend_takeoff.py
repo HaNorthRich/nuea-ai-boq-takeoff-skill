@@ -482,6 +482,11 @@ def measure(skip=SKIP):
         row["area"] = {k: r(v) for k, v in faces(bm).items() if v > 0.005}
         if cls in ("structure", "slab", "column_beam", "rebar"):
             row["volume"] = r(abs(bm.calc_volume()), 5)   # 5 places: a stage sums many small pieces (a 0.0605 m3 pad × 12)
+        t = spec.get("t")
+        if spec.get("element") == "plaster" and num(t) and t > 0:   # a coat may be modelled as layers: its skin then counts the faces between them
+            pl = parts(bm)
+            if pl and not any(p[4] for p in pl):
+                row["net_area_one_side"] = r(sum(abs(p[1]) for p in pl) / t)
         if cls == "wall":
             ax = 0 if row["dims"][0] < row["dims"][1] else 1
             n = Vector((1, 0, 0)) if ax == 0 else Vector((0, 1, 0))
@@ -839,6 +844,8 @@ def selftest():
     obj("Win_Test_frame", [(1.4, -0.035, 1.0, 2.6, 0.035, 2.0)], oc)
     obj("Win_Test_glass", [(1.4, -0.005, 1.0, 2.6, 0.005, 2.0)], oc)
     obj("Roof_Frame", [(0, 0, 3, 3.0, 0.05, 3.1), (0, 1, 3, 0.05, 3.0, 3.1)])
+    coat = obj("PL_Two_Layers", [(6, 0, 0, 8, 0.0075, 3), (6, 0.0075, 0, 8, 0.015, 3)])   # one 15 mm coat, modelled as two
+    coat["element"], coat["t"] = "plaster", 0.015
     bm = bmesh.new()
     h = 3 * math.tan(math.radians(30))
     vs = [bm.verts.new(v) for v in ((0, 0, 3), (4, 0, 3), (4, 3, 3 + h), (0, 3, 3 + h))]
@@ -855,6 +862,7 @@ def selftest():
     assert abs(by["W_Front"]["net_area_one_side"] - (4.15 * 3 - 1.2)) < 0.01, by["W_Front"]
     assert by["W_Front"]["ext_frac"] == 1.0 and by["W_Rear"]["ext_frac"] == 1.0, by["W_Front"]
     assert by["W_Mid"]["ext_frac"] == 0.0, by["W_Mid"]
+    assert by["PL_Two_Layers"]["net_area_one_side"] == 6.0, by["PL_Two_Layers"]
     assert len(openings) == 1 and openings[0]["w"] == 1.2 and openings[0]["h"] == 1.0, openings
     assert openings[0]["exterior"] and openings[0]["wall"] == "W_Front", openings
     m = by["Roof_Frame"]["members"]

@@ -1,4 +1,4 @@
-"""Saved ไทวัสดุ prices: a price seen on the store's page serves every BOQ on this computer for 30 days.
+"""Saved store prices (ไทวัสดุ, โฮมสุขภัณฑ์): a price seen on a store's page serves every BOQ on this computer for 30 days.
 
     python3 price_cache.py fresh --out <house>/boq/saved_prices.csv   # the saved lines still usable today + one status line
     python3 price_cache.py save <house>/boq/prices_<yyyymmdd>.csv     # keep this run's lines, each with the day it was seen
@@ -62,7 +62,7 @@ def _line(r, today):
         raise ValueError("code must be digits, regular and now must be numbers or empty")
     if not r[2] and (r[4] or r[5]):
         raise ValueError("a price needs the product code")
-    if r[2] and not r[3]:   # step 4a judges a saved line by the product's name (size, thickness, grade): no name, no judging
+    if r[2] and not r[3]:   # the size, thickness and grade are read from the product's name: no name, no price
         raise ValueError("a line with a product code needs the product's name as the store page shows it")
     if not r[2] and not r[1]:
         raise ValueError("a line with no product needs the search term that found none; a row that was not searched gets no line")
@@ -156,7 +156,8 @@ def save(prices_csv, cache, today, dry_run=False):
             raise ValueError(f"{src.name} line {n}: {e}") from None
         r[8] = r[10] = ""   # price used and discount belong to the house they were worked out for
         if r[2]:        # so does the pack arithmetic; the rung stays, or the stand-in would later pass as the named product
-            r[9] = next((w for w in reversed(RUNGS) if w in r[9]), "")   # anywhere in the cell, the least sure first; a line with no product keeps its reason
+            if not re.fullmatch(r"\[\d+, [\d.]+, [\d.]+, \"[a-z]*\"\]", r[9]):   # store_price.py's own words on the pick stay
+                r[9] = next((w for w in reversed(RUNGS) if w in r[9]), "")   # anywhere in the cell, the least sure first; a line with no product keeps its reason
         incoming[r[0]] = r
     if dry_run:   # the third figure: lines young enough that save would keep them
         return (len(incoming), sum(1 for r in incoming.values() if r[11] == today.isoformat()),

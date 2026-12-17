@@ -121,21 +121,28 @@ def unbuyable(qty):
 
 def area_gaps(takeoff, tol=0.10):
     """Warnings when the wall finishes disagree: the painted wall area against plaster less the wall tiles (columns
-    and reveals are plastered and painted alike). A piece's area is its spec `area`, else half its measured side
-    (a thin layer has two faces). Wall pieces are those whose side area is larger than their top; primer and finish
-    coats paint the same surface, so the larger of the two sums counts. Warnings only: the specs are the stage's."""
+    and reveals are plastered and painted alike). A piece's area is its spec `area`, else its one side as measured
+    (plaster: volume ÷ thickness), else half its measured side (a thin layer has two faces). Wall pieces are those whose
+    side area is larger than their top; primer and finish coats paint the same surface, so the larger of the two sums
+    counts; the plaster above the paint's top (over the ceiling) is left out. Warnings only: the specs are the stage's."""
     plaster = tiles = 0.0
     paint = {"primer": 0.0, "finish": 0.0}
+    tops = [x["hi"][2] for x in takeoff.get("objects", []) if (x.get("spec") or {}).get("element") == "paint" and x.get("hi")
+            and STAGE.search(x.get("col") or "") and (x.get("area") or {}).get("side", 0) > (x.get("area") or {}).get("up", 0)]
+    top = max(tops, default=None)
     for x in takeoff.get("objects", []):
         if not STAGE.search(x.get("col") or ""):
             continue
         s, a = x.get("spec") or {}, x.get("area") or {}
         side, up = a.get("side") or 0, a.get("up") or 0
-        val = s.get("area") if isinstance(s.get("area"), (int, float)) else side / 2
+        val = s.get("area") if isinstance(s.get("area"), (int, float)) else x.get("net_area_one_side") or side / 2
         th = str(s.get("th", ""))
         if side <= up:   # floors, ceilings, stair treads and soffits are not walls
             continue
         if s.get("element") == "plaster":
+            if top is not None and x.get("hi") and x["hi"][2] > top > x["lo"][2]:   # paint stops at the ceiling, plaster goes on to the beam
+                wide, tall, over = sorted(x["dims"][:2]), x["hi"][2] - x["lo"][2], x["hi"][2] - top
+                val -= min(val, over * wide[1] if wide[0] < 0.05 else val * over / tall)
             plaster += val
         elif s.get("element") == "paint" and not any(w in th for w in ("กันสนิม", "เหล็ก")):   # steel is painted, not plastered
             paint["primer" if "รองพื้น" in th else "finish"] += val
@@ -217,7 +224,7 @@ def report(c, th=None):
                      f"{len(a['uncovered'])} · groups with no take-off piece {a['outside']}")
         lines += [f"  ✗ A-02 material with no row: {safe(m, 160)}" for m in a["uncovered"]]
     lines += [f"  ✗ no row for {w} (work no model piece stands for): add the row, or a reason in \"left_out\"" for w in c.get("work", [])]
-    lines += [f"  ⚠ to turn into packs, sheets or rolls in step 4 (build_boq.py refuses it as written): {u}" for u in c.get("units", [])]
+    lines += [f"  ⚠ to turn into packs, sheets or rolls (build_boq.py refuses it as written): {u}" for u in c.get("units", [])]
     lines += [f"  ⚠ areas disagree: {a} (references/takeoff-rules.md \"Before you call it done\")" for a in c.get("areas", [])]
     bad = c["uncovered"] or c["unknown"] or c.get("a02", {}).get("uncovered") or c.get("work")
     lines.append("✗ not covered: add rows or reasons, then run again" if bad else "✓ every piece and material is counted")
@@ -300,7 +307,7 @@ def selftest():
                                                    ["ไวร์เมช บันได", 1.1, "m²", 1, None, ""]]
     c = coverage(takeoff, units)
     assert [u.split(":")[0] for u in c["units"]] == ["สกรู", "ไวร์เมช 4 มม.", "ปูน", "ไวร์เมช บันได"] and not report(c)[1], c["units"]
-    assert "⚠ to turn into packs, sheets or rolls in step 4 (build_boq.py refuses it as written): สกรู: 2.5 กล่อง" in report(c)[0]
+    assert "⚠ to turn into packs, sheets or rolls (build_boq.py refuses it as written): สกรู: 2.5 กล่อง" in report(c)[0]
     # areas: wall paint against plaster less wall tiles, primer and finish counted once; ceilings and floors left out
     walls = {"objects": [obj("PL", "T ST06 Walls", element="plaster", type="PL1", th="ฉาบ") | {"area": {"side": 400, "up": 2}},
                          obj("PR", "T ST09 Paint", element="paint", type="PR1", th="สีรองพื้น", area=150) | {"area": {"side": 300}},
@@ -317,6 +324,10 @@ def selftest():
                          obj("TL", "T ST11 Tiles", element="tile", type="P2", th="กระเบื้องผนัง", area=25) | {"area": {"side": 50}},
                          obj("PC", "T ST10 Paint", element="paint", type="PC1", th="สีทาภายใน", area=10) | {"area": {"side": 20}}]}
     assert area_gaps(tiled) and area_gaps(tiled)[0].startswith("wall tiles 25.00"), area_gaps(tiled)
+    # a coat modelled as layers is its volume ÷ thickness; plaster goes up behind the ceiling where the paint stops
+    high = {"objects": [obj("PL", "T ST06 Walls", element="plaster", type="PL1", th="ฉาบ") | {"net_area_one_side": 35.0, "area": {"side": 140}, "dims": [10, 0.015, 3.5], "lo": [0, 0, 0], "hi": [10, 0.015, 3.5]},
+                        obj("PC", "T ST10 Paint", element="paint", type="PC1", th="สีทาภายใน") | {"area": {"side": 52}, "lo": [0, 0, 0], "hi": [10, 0, 2.6]}]}
+    assert area_gaps(high) == [], area_gaps(high)
     labour = {"sheets": [{"sections": [{"code": "1.5", "rows": [["ค่าแรงวางไวร์เมช", 72, "ตร.ม.", None, 25, ""], ["ไวร์เมช 4 มม.", 72, "ตร.ม.", None, None, ""]]}]}]}
     assert [u.split(":")[0] for u in unbuyable(labour)] == ["1.5 ไวร์เมช 4 มม."], unbuyable(labour)   # the crew's m² is not a purchase
     tiles = {"objects": takeoff["objects"] + [obj("TL_FL1", "T ST11 Tiles", element="tile", type="FL1", th="กระเบื้อง")]}
@@ -393,6 +404,9 @@ def read_json(path):
 
 
 def main(argv):
+    for stream in (sys.stdout, sys.stderr):   # Windows: a cp874 console or pipe cannot print every sign used here
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     if argv == ["--selftest"]:
         return selftest()
     if len(argv) not in (2, 4) or (len(argv) == 4 and argv[2] != "--specs"):

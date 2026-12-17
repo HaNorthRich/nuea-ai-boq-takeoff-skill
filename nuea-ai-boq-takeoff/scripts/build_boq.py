@@ -41,9 +41,10 @@ SOURCES = (("ราคาของผู้ใช้", "ผู้ใช้", "�
            ("ราคาประกอบ", "ประกอบ", "รวมจากราคาชิ้นส่วนหรือวัสดุที่ร้านขาย ตามสูตรในหมายเหตุของแถว"),
            ("ราคาขนาดใกล้เคียง", "ใกล้เคียง", "คิดจากสินค้าขนาดใกล้เคียงที่ร้านขาย ตามความยาว พื้นที่ หรือน้ำหนัก"),
            ("ราคาเทียบเท่า", "เทียบเท่า", "ราคาร้านของสินค้าชนิดและขนาดเดียวกัน คนละยี่ห้อหรือรุ่นกับที่แบบระบุ"),
-           ("ไทวัสดุ #", "ร้าน", "ราคาร้านของสินค้าตามที่แบบระบุ"))
+           ("ไทวัสดุ #", "ร้าน", "ราคาร้านของสินค้าตามที่แบบระบุ"),
+           ("โฮมสุขภัณฑ์ #", "ร้าน", "ราคาร้านของสินค้าตามที่แบบระบุ"))
 NO_SOURCE = "ไม่ระบุ"   # a priced row whose note names no source
-ORDER = [w for _, w, _ in reversed(SOURCES)] + [NO_SOURCE]   # as shown: the store first, the least sure last
+ORDER = list(dict.fromkeys(w for _, w, _ in reversed(SOURCES))) + [NO_SOURCE]   # as shown: the store first, the least sure last
 ROUGH = "ประมาณ"   # the last rung: a figure of something else, the nearest there is
 LAB_EST = "ค่าแรงประมาณ"   # in a note: labour for work the labour list has no line for
 ESTIMATE = ("เทียบเท่า", "ใกล้เคียง", "ประกอบ")   # a store price of another product or size than the row names
@@ -181,7 +182,7 @@ def check(d, units=True):
         if lab.startswith("คอนกรีต") and "ผสมเอง" not in lab and u == "ลบ.ม." and q is not None and abs(q * 2 - round(q * 2)) > 1e-9:
             raise bad(f"คอนกรีตผสมเสร็จสั่งเป็นขั้น 0.5 ลบ.ม.: {where} = {q}")
         n += 1
-    units = boq_coverage.unbuyable(d) if units else []   # step 4 turns pieces and m² into the packs, sheets and rolls sold (takeoff-rules.md)
+    units = boq_coverage.unbuyable(d) if units else []   # pieces and m² become the packs, sheets and rolls sold (takeoff-rules.md)
     if units:
         raise bad("แถวที่ซื้อจริงไม่ได้ตามที่เขียน แปลงเป็นแพ็ก แผ่น หรือม้วนของสินค้าที่เลือกก่อน: " + " · ".join(units[:5]))
     return n
@@ -482,8 +483,8 @@ def ops(d, blank=False, numbers=False, pay=True):
     notes = [] if blank else list(d.get("notes") or [])
     notes = ["เอกสารนี้เป็นใบประมาณราคาเบื้องต้นจากโมเดล 3 มิติ ปริมาณและราคาเป็นค่าประมาณ ยังไม่ผ่านการตรวจของวิศวกรหรือผู้ประมาณราคา (QS) "
              "ไม่ใช่ใบเสนอราคาและไม่ใช่เอกสารประกอบสัญญาจนกว่าผู้รับผิดชอบจะตรวจและลงนาม"] + notes
-    if np_rows:
-        notes.append(f"ยังไม่มีราคา {len(np_rows)} รายการ ยอดรวมและราคาต่อ ตร.ม. จึงยังต่ำกว่าจริง · แถว ⚠ คือค่าประมาณหรือแบบยังไม่ระบุ")
+    if no_material:   # the same count as the card's
+        notes.append(f"ยังไม่มีราคา {no_material} รายการ (ไม่มีทั้งค่าวัสดุและค่าแรง {len(np_rows)} · มีแต่ค่าแรง {no_material - len(np_rows)}) ยอดรวมและราคาต่อ ตร.ม. จึงยังต่ำกว่าจริง · แถว ⚠ คือค่าประมาณหรือแบบยังไม่ระบุ")
     if todo:
         notes.append(f"ยังไม่ได้ค้นราคาวัสดุ {len(todo)} แถว (หมายเหตุขึ้นต้น ⚠ {UNSEARCHED}: ไม่ได้ต่อ Claude in Chrome หรือค้นค้างไว้) "
                      "ยอดรวมยังไม่รวมค่าวัสดุของแถวเหล่านี้ ให้ค้นราคาให้ครบแล้วสร้างไฟล์ใหม่ (นับเมื่อสร้างไฟล์)")

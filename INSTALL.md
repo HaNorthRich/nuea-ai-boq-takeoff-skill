@@ -68,23 +68,23 @@ If `~/.claude/skills/nuea-ai-boq-takeoff` already exists, this is an update. Ask
 yes, fetch first, then move the old copy out and copy the new one in, as one command:
 
 ```bash
-SRC="$(mktemp -d)" && git clone --depth 1 --branch v1.8.4 https://github.com/HaNorthRich/nuea-ai-boq-takeoff-skill.git "$SRC/repo" && mv ~/.claude/skills/nuea-ai-boq-takeoff ~/.claude/nuea-ai-boq-takeoff.bak-$(date +%Y%m%d-%H%M%S) && cp -R "$SRC/repo/nuea-ai-boq-takeoff" ~/.claude/skills/
+SRC="$(mktemp -d)" && git clone --depth 1 --branch v1.9.0 https://github.com/HaNorthRich/nuea-ai-boq-takeoff-skill.git "$SRC/repo" && mv ~/.claude/skills/nuea-ai-boq-takeoff ~/.claude/nuea-ai-boq-takeoff.bak-$(date +%Y%m%d-%H%M%S) && cp -R "$SRC/repo/nuea-ai-boq-takeoff" ~/.claude/skills/
 ```
 
 A first install (with git):
 
 ```bash
-[ ! -e ~/.claude/skills/nuea-ai-boq-takeoff ] && SRC="$(mktemp -d)" && git clone --depth 1 --branch v1.8.4 https://github.com/HaNorthRich/nuea-ai-boq-takeoff-skill.git "$SRC/repo" && mkdir -p ~/.claude/skills && cp -R "$SRC/repo/nuea-ai-boq-takeoff" ~/.claude/skills/
+[ ! -e ~/.claude/skills/nuea-ai-boq-takeoff ] && SRC="$(mktemp -d)" && git clone --depth 1 --branch v1.9.0 https://github.com/HaNorthRich/nuea-ai-boq-takeoff-skill.git "$SRC/repo" && mkdir -p ~/.claude/skills && cp -R "$SRC/repo/nuea-ai-boq-takeoff" ~/.claude/skills/
 ```
 
 Without git:
 
 ```bash
-[ ! -e ~/.claude/skills/nuea-ai-boq-takeoff ] && SRC="$(mktemp -d)" && curl -fsSL https://github.com/HaNorthRich/nuea-ai-boq-takeoff-skill/archive/refs/tags/v1.8.4.tar.gz | tar -xz -C "$SRC" && mkdir -p ~/.claude/skills && cp -R "$SRC"/nuea-ai-boq-takeoff-skill-*/nuea-ai-boq-takeoff ~/.claude/skills/
+[ ! -e ~/.claude/skills/nuea-ai-boq-takeoff ] && SRC="$(mktemp -d)" && curl -fsSL https://github.com/HaNorthRich/nuea-ai-boq-takeoff-skill/archive/refs/tags/v1.9.0.tar.gz | tar -xz -C "$SRC" && mkdir -p ~/.claude/skills && cp -R "$SRC"/nuea-ai-boq-takeoff-skill-*/nuea-ai-boq-takeoff ~/.claude/skills/
 ```
 
 An update without git: move the old copy out first (`mv ~/.claude/skills/nuea-ai-boq-takeoff ~/.claude/nuea-ai-boq-takeoff.bak-$(date +%Y%m%d-%H%M%S)`), then run the command above.
-The commands install the tagged release `v1.8.4`; a newer tag is listed in CHANGELOG.md of the repository.
+The commands install the tagged release `v1.9.0`; a newer tag is listed in CHANGELOG.md of the repository.
 
 - **Check:** `head -3 ~/.claude/skills/nuea-ai-boq-takeoff/SKILL.md` shows `name: nuea-ai-boq-takeoff`.
 
@@ -105,17 +105,17 @@ Ask which one the user has. Any of these opens the `.xlsx` the skill builds:
 ## 5. Proof that it works (about 30 seconds)
 
 ```bash
-SK="$HOME/.claude/skills/nuea-ai-boq-takeoff" && OUT="$HOME/nuea_boq_sample" && mkdir -p "$OUT" && python3 "$SK/scripts/build_boq.py" --selftest && python3 "$SK/scripts/boq_coverage.py" --selftest && "<BLENDER>" -b --factory-startup --disable-autoexec --python-exit-code 1 -P "$SK/scripts/blend_takeoff.py" -- --selftest && python3 "$SK/scripts/build_boq.py" "$SK/examples/ep7_house_qty.json" --out "$OUT/BOQ-ep7-house.xlsx" --force
+SK="$HOME/.claude/skills/nuea-ai-boq-takeoff" && OUT="$HOME/nuea_boq_sample" && mkdir -p "$OUT" && python3 "$SK/scripts/build_boq.py" --selftest && python3 "$SK/scripts/boq_coverage.py" --selftest && python3 "$SK/scripts/make_qty.py" --selftest && "<BLENDER>" -b --factory-startup --disable-autoexec --python-exit-code 1 -P "$SK/scripts/blend_takeoff.py" -- --selftest && python3 "$SK/scripts/build_boq.py" "$SK/examples/ep7_house_qty.json" --out "$OUT/BOQ-ep7-house.xlsx" --force
 ```
 
 `--force` replaces the sample from an earlier install; never pass it for a user's own BOQ.
 
-Without openpyxl, replace the first and last `python3 …` parts (keep the coverage check: it needs no openpyxl) with
+Without openpyxl, replace the first and last `python3 …` parts (keep the two checks in the middle: they need no openpyxl) with
 `python3 "$SK/scripts/build_boq.py" "$SK/examples/ep7_house_qty.json" --jsonl "$OUT/boq.jsonl"` and, when the user has
 `gridcraft-cli`, `"<gridcraft-cli>" run --script "$OUT/boq.jsonl" --out "$OUT/BOQ-ep7-house.xlsx"`.
 
-- **Check:** the output shows `selftest ok` twice, `SELFTEST OK`, `wrote …/BOQ-ep7-house.xlsx` and `rows 153` (the
-  route without openpyxl: `wrote …/boq.jsonl`, `rows 153`, `selftest ok` once from the coverage check, and
+- **Check:** the output shows `selftest ok` three times, `SELFTEST OK`, `wrote …/BOQ-ep7-house.xlsx` and `rows 153` (the
+  route without openpyxl: `wrote …/boq.jsonl`, `rows 153`, `selftest ok` twice, and
   `SELFTEST OK`). Ask the user
   to open `BOQ-ep7-house.xlsx`: nine tabs, opening on การ์ดบ้าน (then สรุปราคา, แบ่งงวด, ตรวจก่อนจ่าย, four work categories, ข้อมูลโครงการ),
   Thai text readable, and typing a price into column E of any row changes the totals and the instalments.
@@ -126,7 +126,7 @@ Without openpyxl, replace the first and last `python3 …` parts (keep the cover
 2. Then try: `ถอด BOQ บ้านหลังนี้ให้หน่อย <path ของไฟล์ .blend>`.
 3. Tell the user once: the quantities are an estimate for pricing, and an engineer or quantity surveyor must check
    them before material is ordered or a contract is signed.
-4. For ไทวัสดุ prices (SKILL.md step 4, the recommended price source), Claude needs the Claude in Chrome
+4. For store prices (ไทวัสดุ and โฮมสุขภัณฑ์, SKILL.md step 4, the recommended price source), Claude needs the Claude in Chrome
    extension connected to the user's Chrome the first time, for any material not searched before, and again once a saved price is 30 days old. Without it the skill still works with the user's own price list or no
    prices.
 

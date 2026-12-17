@@ -32,19 +32,20 @@ After an install or update, tell the user to quit the agent (Claude Code or Code
 |---|---|
 | building a workbook (`scripts/build_boq.py`) | Python 3.9+ with `openpyxl>=3.1,<4`, or `gridcraft-cli` through `--jsonl` |
 | measuring a `.blend` (`scripts/blend_takeoff.py`) | Blender 4.2+, used headless and read-only |
-| a price for a row ไทวัสดุ does not sell as named (step 4) | `nuea-ai-boq-takeoff/prices/LADDER.md`: an equivalent, the nearest size, a set built up from parts, then `backup_prices.csv` (read with its `SOURCE.md`: reference prices from one contractor's template, not store prices), then a labelled estimate from the nearest figure those sources hold |
+| the quantity file (steps 3 and 4) | Python 3.9+ only: `nuea-ai-boq-takeoff/scripts/make_qty.py` writes every row from `takeoff.json`, with the labour and the prices. Never write one by hand or with a program of your own. What the price words in a note mean: `prices/LADDER.md`; the backup price form: `backup_prices.csv` with its `SOURCE.md` (reference prices from one contractor's template, not store prices) |
 | labour prices (step 4) | `nuea-ai-boq-takeoff/prices/labour_rates.csv` with the labour half of `SOURCE.md`: selected lines of the government labour list (กรมบัญชีกลาง ว 480, 26 มิ.ย. 2569), reference rates for public works, not a contractor's price |
 | opening the result | GridCraft, Excel, LibreOffice or Google Sheets; Apple Numbers with the `--numbers` file |
-| ไทวัสดุ prices (step 4) | the Claude in Chrome extension connected to the user's Chrome, only for prices not seen in the last 30 days: the ones seen are kept in `<home>/.nuea-ai/prices/thaiwatsadu.csv` (`scripts/price_cache.py`) |
+| store prices (step 4) | the Claude in Chrome extension connected to the user's Chrome, only for prices not seen in the last 30 days: the ones seen are kept in `<home>/.nuea-ai/prices/thaiwatsadu.csv` (`scripts/price_cache.py`). Two stores: โฮมสุขภัณฑ์ first for bathroom and kitchen fittings (it delivers in six northern provinces only; `--no-home` leaves it out), ไทวัสดุ for the rest |
 
-Proof that a copy works: `python3 <skill>/scripts/build_boq.py --selftest` prints `selftest ok`. The Blender check is
+Proof that a copy works: `python3 <skill>/scripts/build_boq.py --selftest` and `python3 <skill>/scripts/make_qty.py --selftest` each print `selftest ok`. The Blender check is
 INSTALL.md step 5.
 
 For maintainers, in this clone: `python3 tests/test_contract.py` (the element words against the names contract),
 `python3 tests/golden.py check <na42_house.blend> tests/golden/na42` (the whole chain on the example house: build
 `na42_house.blend` with nuea-ai-blender-house's `examples/na42/scripts/build_all.py` in a copy of that folder, its
 `house-spec.json` included: the golden reads the spec beside the model) and
-`python3 tests/mutations.py <same model> tests/golden/na42` (each check must catch its mutant). `node tests/extract_smoke.js` runs the store extractor on a fake search page (no browser). The example house has
+`python3 tests/mutations.py <same model> tests/golden/na42` (each check must catch its mutant). `node tests/extract_smoke.js` and `node tests/pick_smoke.js` run the store scripts on fake pages (no browser), and
+`python3 nuea-ai-boq-takeoff/scripts/make_qty.py --selftest` the take-off program on a small made-up house: a rule that changes brings its test. The example house has
 no house folder, so M4 and M1's drawings check are skipped there (each says so): `--house <house folder>` on a house
 with a `house-spec.json` and drawings runs them.
 
