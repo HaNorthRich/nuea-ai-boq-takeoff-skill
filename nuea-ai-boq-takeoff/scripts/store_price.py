@@ -352,8 +352,8 @@ def line(k, rule, pick, day):
 
 
 def read_found(path):
-    """{rule name: (pick or None, the day seen)} of one search, from the parts store_pick.js gave, a line each. A part
-    copied wrong, left out or out of order stops the run: a price under another product's name looks like any other."""
+    """{rule name: (pick or None, the day seen)} of one search, from the file store_pick.js saved, a part a line. A line
+    changed, left out or out of order stops the run: a price under another product's name looks like any other."""
     with open(path, encoding="utf-8-sig", newline="") as fh:
         lines = [ln.rstrip("\r") for ln in fh.read().split("\n") if ln.strip()]
     body, n = [], len(lines)
@@ -364,7 +364,7 @@ def read_found(path):
         for k in range(0, len(raw), 2):
             h = (h * 31 + raw[k] + 256 * raw[k + 1]) % 2 ** 32
         if not m or int(m.group(2)) != i or f"{h:08x}" != m.group(4):
-            raise SystemExit(f"{path}: บรรทัดที่ {i} ไม่ตรงกับที่เบราว์เซอร์ให้มา ขอส่วนนี้ใหม่ด้วย ('dump', {i - 1}) แล้วคัดมาทั้งบรรทัดรวมเครื่องหมายท้ายบรรทัด")
+            raise SystemExit(f"{path}: บรรทัดที่ {i} ไม่ตรงกับที่เบราว์เซอร์ให้มา บันทึกไฟล์ใหม่ด้วย ('save') หรือขอบรรทัดนี้ใหม่ด้วย ('dump', {i - 1}) ทั้งบรรทัดรวมเครื่องหมายท้ายบรรทัด")
         body.append(m.group(1))
         n = int(m.group(3))
     if n != len(lines):

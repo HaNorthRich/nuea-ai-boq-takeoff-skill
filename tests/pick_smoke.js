@@ -137,6 +137,20 @@ const ask = async (rows, rule) => {
   assert.strictEqual(await eval(src)(), 'done 2');
   shelf.forEach(s => { s.querySelector = () => null; });
   assert.ok(String(eval(read)).includes('error'), 'products on the page and none read: the site changed');
+  // a name is copied by hand from the dump: letters a store types in another order look the same and never match, so they are
+  // kept in the usual order (the heater: mai ek before sara u; น้ำ and สำ typed with a separate circle; a zero-width space)
+  a = await ask([row('60332242', 'เครื่องทำน้ำอุ่น ร\u0e48\u0e38น DE 35 น\u0e4d\u0e49\u0e32 ส\u0e4d\u0e32หรับ\u200bบ้าน น\u0e33\u0e49 น\u0e49\u0e34ว \u0e40\u0e40ผ่น', 2390)], { m: ['DE 35'] });
+  assert.strictEqual(a.got[1], 'เครื่องทำน้ำอุ่น ร\u0e38\u0e48น DE 35 น\u0e49\u0e33 ส\u0e33หรับบ้าน น\u0e49\u0e33 น\u0e34\u0e49ว แผ่น');
+  // an emoji in a name is two code units: never cut in half, by the length of a name or of a line
+  a = await ask([row('1', 'x'.repeat(109) + '\u{1F525}\u{1F525}', 9)], { m: ['x'] });
+  assert.strictEqual(a.got[1], 'x'.repeat(109) + '\u{1F525}');
+  store.nueaFound = JSON.stringify({ id: 'x'.repeat(892) + '\u{1F525}' + 'x'.repeat(20) });
+  assert.ok([await eval(src)('dump', 0), await eval(src)('dump', 1)].every(x => Buffer.from(x, 'utf8').toString('utf8') === x));
+  // and no part starts or ends with a space or splits a letter from its marks: nothing at the edge of a line to lose
+  store.nueaFound = JSON.stringify({ id: 'ก็ ที่ นิ้ว '.repeat(400) });
+  const cuts = [];
+  for (let i = 0; i < parseInt(await eval(src)('size'), 10); i++) cuts.push((await eval(src)('dump', i)).replace(/ #\d+\/\d+:[0-9a-f]{8}$/, ''));
+  assert.ok(cuts.length > 4 && cuts.join('') === store.nueaFound && cuts.every(c => c && !/^[\s\u0e31\u0e34-\u0e3a\u0e47-\u0e4e]|\s$/.test(c)), 'a part starts with a letter and ends with one');
   // the picks read back in parts, and nothing left in the site's storage
   store.nueaFound = JSON.stringify({ id: 'x'.repeat(2000) });
   const n = parseInt(await eval(src)('size'), 10);
@@ -147,6 +161,18 @@ const ask = async (rows, rule) => {
     text += part;
   }
   assert.strictEqual(text, store.nueaFound);
+  // saved as a file: the same lines, byte for byte, so nobody copies them by hand
+  let file = null, link = null;
+  global.Blob = function (x) { this.text = x.join(''); };
+  const realURL = global.URL;
+  global.URL = { createObjectURL: b => { file = b.text; return 'blob:x'; } };
+  global.document = { createElement: () => (link = { click() { this.clicked = true; }, remove() {} }), body: { append() {} } };
+  store.nueaUrl = HOME;
+  const lines = [];
+  for (let i = 0; i < n; i++) lines.push(await eval(src)('dump', i));
+  assert.match(await eval(src)('save'), /^asked the browser to save nuea_home_\d{14}\.txt: 3 lines$/);
+  assert.ok(link.clicked && link.href === 'blob:x' && file === lines.join('\n') + '\n');
+  global.URL = realURL;
   store.nueaFound = '{"ก":1}';
   assert.strictEqual(await eval(src)('dump', 0), '{"ก":1} #1/1:6a0ab79e');
   assert.strictEqual(await eval(src)('clean'), 'left: 0');

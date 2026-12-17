@@ -184,9 +184,11 @@ printed and leave `--saved` out. The user wants today's prices → leave it out 
 
 **b. Search one store.** It needs Claude in Chrome connected; without it, offer 2 or 3. The program printed the stores with their
 pages (`โฮมสุขภัณฑ์: 7 pages · home.json`, `ไทวัสดุ: 129 pages · search.json`): take the first one it names. Before the user says yes, tell them
-how many pages (a whole house is about 105–130 at ไทวัสดุ, at 7 s each; at โฮมสุขภัณฑ์ 4–7, and then the page of each product chosen, for its
-size), that it runs in a tab of your own in their Chrome, and that a script and the list of products are kept in their browser's storage
-for that store's site while it runs and are removed at the end. Then, in your own tab:
+how many pages (a whole house is about 105–130 at ไทวัสดุ, about 13 minutes; at โฮมสุขภัณฑ์ 4–7, and then the page of each product chosen, for its
+size, 2 minutes), that it runs in a tab of your own in their Chrome, that a script and the list of products are kept in their browser's
+storage for that store's site while it runs and are removed at the end, and that the browser saves one small text file a search, two or three
+in all (product names, codes and prices), in their download folder. Then, in a new tab of your own (**a new one for every search**: a browser lets a tab save one file by itself
+and holds back the next):
 1. Open `https://www.homesukkapan.com/products/categories` or `https://www.thaiwatsadu.com/search/อิฐมอญ`, and run with the javascript tool:
 ```js
 const f = document.createElement('input'); f.type = 'file'; f.setAttribute('aria-label', 'nuea plan file'); f.style.cssText = 'position:fixed;top:0;left:0;z-index:99999'; f.onchange = async () => { const d = JSON.parse(await f.files[0].text()); Object.keys(d).forEach(k => localStorage.setItem(k, d[k])); localStorage.removeItem('nueaFound'); localStorage.setItem('nueaAt', 0); }; document.body.append(f); 'ready'
@@ -198,24 +200,29 @@ const f = document.createElement('input'); f.type = 'file'; f.setAttribute('aria
    calls: wait and call in turn, 12 pairs a batch; never a pause inside the script, the page changes under it). Each
    call picks the products of one page by the program's rules, opens the next, and says which: `12/141 ปูนฉาบ (48): …`.
    `open …` is the first page on its way: call again. Go on until it says `done <n>`. The connection drops → ask
-   `localStorage.nueaAt` and go on from there: what is found is kept.
-   `STOP no products on the page …` → call once more: the page was slow. Any other `STOP …`, or the same one again, means the site changed, and a page that asks for a check or blocks means stop too: keep what is found, do
+   `localStorage.nueaAt` and go on from there: what is found is kept. Never upload the file a second time: that empties it.
+   `STOP no products on the page …` → wait 10 s and call once more: the page was slow. Any other `STOP …`, or the same one again, means the site changed, and a page that asks for a check or blocks means stop too: keep what is found, do
    part c, and tell the user. Never work around a block, never download the site by script, never choose a product
    yourself, never put one in the cart.
 
-**c. Read back and clean up.** `await eval(localStorage.nueaPick)('size')` says how many parts; `('dump', 0)`, `('dump', 1)` …
-give them, 900 characters each, with a mark at the end (`#1/12:b84c893e`). Write each part on a line of its own in
-`<house folder>/boq/found_1.txt`, exactly as it came, its mark included (the next search's is `found_2.txt`). The program checks every
-line against its mark and names the one to ask for again, so clean up only after part d has read the file. Then `('clean')`
-must answer `left: 0`; close the tab. Do this also when the search stopped half-way.
+**c. Save the answers.** `await eval(localStorage.nueaPick)('save')` asks the browser to save them as a file and names it
+(`nuea_search_20261217195653.txt`). Look for it in the user's download folder (`~/Downloads`, on Windows `%USERPROFILE%\Downloads`,
+unless they chose another). Move that file, as it is, to `<house folder>/boq/found_1.txt`, or the first
+`found_<n>.txt` that does not exist yet (never over one that does). Do this also
+when the search stopped half-way. Not there after 10 s → the browser is probably asking the user, in a bar you cannot see: ask them to allow it.
+Still none → copy: `('size')` says how many lines, `('dump', 0)`, `('dump', 1)` … give them, and each goes on a line of its own in
+`found_1.txt`, exactly as it came, with the mark at its end (`#1/12:b84c893e`).
 
 **d. Run again** with `--found "<house folder>/boq/found_1.txt" --csv "<house folder>/boq/prices_<yyyymmdd>.csv"` added to the command
-(`--saved` stays; one more `--found` for each file there is). It prints what is left:
+(`--saved` stays; one more `--found` for each file there is; the `--csv` file then holds the prices of them all). The program checks every
+line against its mark: a line it refuses → `save` again from a new tab on the same store's site (what was found is kept
+there until `clean`), or that one `dump` again. Once it has read the file, `('clean')` must answer
+`left: 0`; close the tab. The run writes new plan files for what is left, and prints it:
 - a store with its pages → part b for that store, then c and d. What one store does not have is looked for at the other, so
   this comes two or three times, and ends with `nothing left to search`. After a search that stopped, the same: the next plan holds only the rest.
 - `⚠ check with the user: … หมดชั่วคราว …` → the size the drawing needs is out of stock today. Show the user the rows, the
   sold-out product and its price, and the nearest size in stock with its price, and ask once: (ก) the price of the right
-  size, or (ข) the nearest size in stock. The answer goes in `overrides.json` as `"out_of_stock": "spec"` or `"near"`, or per row.
+  size, or (ข) the nearest size in stock. Ask when nothing is left to search; the answer goes in `overrides.json` as `"out_of_stock": "spec"` or `"near"`, or per row, and the command runs once more.
 - `python3 "<SK>/scripts/price_cache.py" save --dry-run "<house folder>/boq/prices_<yyyymmdd>.csv"`, then the same without
   `--dry-run`: keeps today's prices for the next BOQ. Only the file this run wrote. It refuses a line, or cannot write in the
   home folder → tell the user what it printed and go on.

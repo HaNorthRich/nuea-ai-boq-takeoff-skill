@@ -8,22 +8,38 @@
 //         and, when the size asked for is only out of stock, an 11th: that product's own pick (the user chooses)
 //   flags: o only out-of-stock ones fit · b another brand · s a wanted word is in no name · c another colour · n the
 //          nearest size, not the size · z no name says its size · t thinner than asked · w a third smaller or larger
-//   'dump' gives what was found in parts, each with a mark (#part/parts:sum) store_price.read_found checks; seen is the day
+//   'save' downloads what was found as a file of marked lines (#part/parts:sum) store_price.read_found checks; 'dump', k gives one
+//   line, to copy when the browser saves no file; seen is the day
 (async (mode, k) => {
   const L = localStorage;
   const parts = Math.ceil((L.nueaFound || '{}').length / 900);
-  if (mode === 'dump') {
-    const part = (L.nueaFound || '{}').slice(k * 900, (k + 1) * 900);
+  const line = n => {
+    const all = L.nueaFound || '{}';
+    const cut = i => { while (i < all.length && (/\s/.test(all[i - 1]) || /[\s\u0e31\u0e34-\u0e3a\u0e47-\u0e4e\udc00-\udfff]/.test(all[i]))) i++; return i; };   // no space, lone vowel mark or half an emoji at the edge of a line
+    const part = all.slice(n && cut(n * 900), cut((n + 1) * 900));
     let h = 0;
     for (let i = 0; i < part.length; i++) h = (Math.imul(h, 31) + part.charCodeAt(i)) >>> 0;
-    return `${part} #${k + 1}/${parts}:${h.toString(16).padStart(8, '0')}`;
+    return `${part} #${n + 1}/${parts}:${h.toString(16).padStart(8, '0')}`;
+  };
+  if (mode === 'dump') return line(k);
+  if (mode === 'save') {
+    const a = document.createElement('a');
+    a.download = `nuea_${/homesukkapan/.test(L.nueaUrl) ? 'home' : 'search'}_${new Date().toLocaleString('sv-SE').replace(/\D/g, '')}.txt`;
+    a.href = URL.createObjectURL(new Blob([Array.from({ length: parts }, (_, n) => line(n) + '\n').join('')], { type: 'text/plain' }));
+    document.body.append(a);
+    a.click();
+    a.remove();
+    return `asked the browser to save ${a.download}: ${parts} lines`;   // it may hold the file back and ask the user: look for it
   }
   if (mode === 'size') return parts + ' parts';
   if (mode === 'clean') {
     ['nueaUrl', 'nueaExt', 'nueaPick', 'nueaPlan', 'nueaFound', 'nueaAt', 'nueaOpen'].forEach(x => L.removeItem(x));
     return 'left: ' + Object.keys(L).filter(x => /nuea/i.test(x)).length;
   }
-  const norm = s => String(s || '').normalize('NFC').toLowerCase().replace(/×/g, 'x').replace(/(\d),(?=\d{3})/g, '$1').replace(/(\d)\.(\d\/\d)/g, '$1 $2').replace(/\s+/g, ' ');
+  // Thai as people type it: a store's vowels and tone marks in another order look the same, and a copied name would never match
+  const tidy = s => String(s || '').replace(/[\u200b-\u200f\ufeff]/g, '').normalize('NFC').replace(/\u0e4d([\u0e48-\u0e4b]?)\u0e32/g, '$1\u0e33')
+    .replace(/\u0e33([\u0e48-\u0e4b])/g, '$1\u0e33').replace(/([\u0e48-\u0e4c])([\u0e31\u0e34-\u0e39])/g, '$2$1').replace(/\u0e40\u0e40/g, '\u0e41');
+  const norm = s => tidy(s).toLowerCase().replace(/×/g, 'x').replace(/(\d),(?=\d{3})/g, '$1').replace(/(\d)\.(\d\/\d)/g, '$1 $2').replace(/\s+/g, ' ');
   const re = x => new RegExp(x, 'i');
   const gl = u => (/ลิตร|^l/.test(u) ? 1 : 3.785);
   const metric = ([pat, how], s) => {
@@ -82,7 +98,7 @@
     }
     c = [...one.values()];
     const { r, p } = c[Math.floor((c.length - 1) / 2)];   // the middle by price; of two, the cheaper
-    return [[r[0], String(r[1]).replace(/[\u200b-\u200f\ufeff]/g, '').slice(0, 110), r[2] || 0, p, r[4] || '', r[5] ? `${r[5].qty}@${r[5].price}` : '', c.length, c[0].p, c[c.length - 1].p, flags], far];
+    return [[r[0], [...tidy(r[1])].slice(0, 110).join(''), r[2] || 0, p, r[4] || '', r[5] ? `${r[5].qty}@${r[5].price}` : '', c.length, c[0].p, c[c.length - 1].p, flags], far];
   };
   const S = JSON.parse(L.nueaPlan), F = JSON.parse(L.nueaFound || '{}');
   const i = +(L.nueaAt || 0);
@@ -109,7 +125,7 @@
     const text = document.body.innerText.replace(/\s+/g, ' ');
     const field = x => ((text.match(re(x + ': (.{1,60}?) ?(?=(?:ยี่ห้อ|วัสดุ|สี|น้ำหนัก|ขนาด|หน่วยนับ|จำนวน|รหัสสินค้า|หมวดหมู่) ?:|รายละเอียด|$)')) || [])[1] || '').trim().slice(0, 40);
     const size = field('ขนาด'), made = field('วัสดุ');
-    for (const id of r) if (F[id]) F[id][1] += (size && ` ขนาด: ${size}`) + (made && ` วัสดุ: ${made}`);
+    for (const id of r) if (F[id]) F[id][1] += tidy((size && ` ขนาด: ${size}`) + (made && ` วัสดุ: ${made}`));
     return next(`product ${v}: ${size || 'no size'}`);
   }
   window.NUEA_RAW = true;
