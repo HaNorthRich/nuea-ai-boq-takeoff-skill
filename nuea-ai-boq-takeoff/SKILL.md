@@ -222,8 +222,8 @@ Ask where the prices come from, offering these three:
      row is searched again, down the whole ladder (part b). The user asks for today's prices
      ("ขอราคาวันนี้", "ค้นราคาใหม่") → skip this part and search every material type. The file under
      `<home>/.nuea-ai/` is touched only through `price_cache.py`: never open, edit or delete it yourself.
-   - **b. Search what is left.** Rows no saved line settles need Claude in Chrome connected. Without it: leave those
-     rows empty with ⚠ and say how many, or, when nothing is saved at all, offer 2 or 3. In a tab
+   - **b. Search what is left.** Rows a store search would price and no saved line settles (not a row that starts at `ราคาสำรอง`, not a labour-only row) need Claude in Chrome connected. Without it: leave those
+     rows' price empty, start each note with `⚠ ยังไม่ได้ค้นราคา` (the workbook counts these words as not in the total) and say how many, or, when nothing is saved at all, offer 2 or 3. In a tab
      of your own, once per material type, not per row (one search for "เหล็กข้ออ้อย" prices DB12 and DB16 alike; the term
      `<SK>/prices/search_terms.csv` gives for that kind of material when it has one; a set: one search per kind of
      part; a term with `<…>`: once per value the rows state; a second, narrower term only as `LADDER.md` says, two
@@ -292,8 +292,8 @@ Ask where the prices come from, offering these three:
      the row's unit (ready-mixed concrete, a site mix, a lump sum) is not searched: it starts at `ราคาสำรอง`.
      **No rung gives a price** → leave the price empty and start the row's note with
      `⚠ ไทวัสดุไม่มี สืบราคาจากร้านค้าเอง` (searched) or `⚠ ไม่ใช่สินค้าหน้าร้าน สืบราคาจากร้านค้าเอง` (not a store
-     product): those last words make the workbook highlight the price cell in yellow and count it on สรุปราคา. A row left unsearched because Chrome is not connected
-     or the search stopped gets neither a ladder price nor the words `สืบราคาจากร้านค้าเอง`: it can still be searched. `{error: 'parser'}` means the site changed: stop and tell the
+     product): those last words make the workbook highlight the price cell in yellow and count it on สรุปราคา. A row left unsearched because Chrome is not connected,
+     the search stopped or `{error: 'parser'}` stopped it gets neither a ladder price nor the words `สืบราคาจากร้านค้าเอง`: its note starts `⚠ ยังไม่ได้ค้นราคา`, and it can still be searched. `{error: 'parser'}` means the site changed: stop and tell the
      user, never guess. Wait at least 5 s between searches. Scripted downloads of the site are blocked: Chrome only, the
      user's own browser at the user's own pace, and never work around the block.
    - **c. Keep them.** Write one line per row that a saved line settled or a search answered, in

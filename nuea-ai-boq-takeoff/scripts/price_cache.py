@@ -62,6 +62,8 @@ def _line(r, today):
         raise ValueError("code must be digits, regular and now must be numbers or empty")
     if not r[2] and (r[4] or r[5]):
         raise ValueError("a price needs the product code")
+    if r[2] and not r[3]:   # step 4a judges a saved line by the product's name (size, thickness, grade): no name, no judging
+        raise ValueError("a line with a product code needs the product's name as the store page shows it")
     if not r[2] and not r[1]:
         raise ValueError("a line with no product needs the search term that found none; a row that was not searched gets no line")
     try:
@@ -245,8 +247,9 @@ def _selftest():
                     [ok[:11] + [""]],                                                          # new layout, no seen: reuse could grow younger
                     [["x", "", "", "", "", "", "", "", "", "", "", "2026-12-03"]],             # not searched: no code, no term
                     [["x", "x", "", "", "", "99", "", "", "", "", "", "2026-12-03"]],          # a price with no product
-                    [["x", "x", "1", "", "", "", "", "", "", "", "", "2026-12-03"],
-                     ["x", "x", "2", "", "", "", "", "", "", "", "", "2026-12-03"]],           # one label, two products
+                    [["x", "x", "60160734", "", "", "83", "", "", "", "", "", "2026-12-03"]],  # a product with no name (r184: 155 such)
+                    [["x", "x", "1", "n1", "", "", "", "", "", "", "", "2026-12-03"],
+                     ["x", "x", "2", "n2", "", "", "", "", "", "", "", "2026-12-03"]],         # one label, two products
                     []):                                                                       # header only: nothing was written
             _write(run1, bad)
             try:
@@ -273,10 +276,11 @@ def _selftest():
         assert len(_read(cache)) == 6                                 # a refused file changes nothing (header + 5)
         with open(cache, "a", encoding="utf-8", newline="") as fh:    # someone edits the saved file by hand
             csv.writer(fh).writerows([["bad", "t", "1", "n", "1", "1", "", "", "", "", "", "03/12/2026"],
+                                      ["noname", "t", "1", "", "1", "1", "", "", "", "", "", "2026-12-04"],
                                       ["ctl", "t", "1", "a\x1b[31m‮b" + "ก" * 300, "1", "1", "", "", "", "", "", "2026-12-04"]])
         assert "6 lines usable · " in fresh(cache, out, day + dt.timedelta(days=2))   # the damaged line is dropped, the run goes on
         got = {r[0]: r for _, r in _read(out)[1:]}
-        assert "bad" not in got and got["ctl"][3].startswith("a [31mb") and len(got["ctl"][3]) == MAX_CELL
+        assert "bad" not in got and "noname" not in got and got["ctl"][3].startswith("a [31mb") and len(got["ctl"][3]) == MAX_CELL
         cache.write_bytes(b"\xa1\xa2,\xff\n")                      # saved by a spreadsheet in another encoding
         assert "none usable" in fresh(cache, out, day) and not cache.exists()
         assert cache.with_name("thaiwatsadu.unreadable-20261203.csv").exists()

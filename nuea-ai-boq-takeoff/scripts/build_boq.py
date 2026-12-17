@@ -31,6 +31,7 @@ NAVY, GREEN, SAND, MINT, INK, GREY, AMBER, MUTED = "#1D1D1F", "#1D1D1F", "#ECECE
 YELLOW, OK, INPUT = "#FFD60A", "#1F7A4D", "#FFF4C2"   # accent · a passed check · a cell the user may change
 BACKUP = "ราคาสำรอง"   # in a priced row's note: the price is from prices/backup_prices.csv, not from a store
 ASK = "สืบราคาจากร้านค้าเอง"   # in a row's note: no store searched sells it → the empty price cell is highlighted
+UNSEARCHED = "ยังไม่ได้ค้นราคา"   # in a row's note: Chrome was not connected or the search stopped → still to search, counted
 ASK_LAB = "ถามผู้รับเหมา"   # in a row's note: the labour list has no line for its work → the empty labour cell is highlighted
 # (words in a priced row's note, the ที่มาราคา column's word, what it means). The first match wins: the user's own
 # price, then the least sure source, so a note that also names the store product it was worked out from is not "ร้าน"
@@ -193,8 +194,15 @@ def pours_ok(q, note):
 
 
 def no_price(d):
-    """Rows the total holds no material price for: nothing priced at all, or a shop to ask (the card's ยังไม่รวม)."""
-    return [lab for _, _, (lab, q, u, e, g, note, sup) in rows_of(d) if q is not None and e is None and (g is None or ASK in (note or ""))]
+    """Rows the total holds no material price for: nothing priced at all, a shop to ask, or a row not searched yet
+    (the card's ยังไม่รวม). The words count, not the labour cell: an unsearched row often carries its labour already."""
+    return [lab for _, _, (lab, q, u, e, g, note, sup) in rows_of(d)
+            if q is not None and e is None and (g is None or ASK in (note or "") or UNSEARCHED in (note or ""))]
+
+
+def unsearched(d):
+    """Rows whose material price is still to be searched (Chrome not connected, or the search stopped)."""
+    return [lab for _, _, (lab, q, u, e, g, note, sup) in rows_of(d) if q is not None and e is None and UNSEARCHED in (note or "")]
 
 
 def promotions(d, least=20):
@@ -440,6 +448,7 @@ def ops(d, blank=False, numbers=False, pay=True):
     # ---- สรุปราคา
     np_rows = [] if blank else unpriced(d)
     ask = [] if blank else to_ask(d)
+    todo = [] if blank else unsearched(d)
     no_material = 0 if blank else len(no_price(d))
     cmd("sheet.activate", sheet="สรุปราคา")
     header_block("สรุปราคาค่าก่อสร้าง", "F")
@@ -475,6 +484,9 @@ def ops(d, blank=False, numbers=False, pay=True):
              "ไม่ใช่ใบเสนอราคาและไม่ใช่เอกสารประกอบสัญญาจนกว่าผู้รับผิดชอบจะตรวจและลงนาม"] + notes
     if np_rows:
         notes.append(f"ยังไม่มีราคา {len(np_rows)} รายการ ยอดรวมและราคาต่อ ตร.ม. จึงยังต่ำกว่าจริง · แถว ⚠ คือค่าประมาณหรือแบบยังไม่ระบุ")
+    if todo:
+        notes.append(f"ยังไม่ได้ค้นราคาวัสดุ {len(todo)} แถว (หมายเหตุขึ้นต้น ⚠ {UNSEARCHED}: ไม่ได้ต่อ Claude in Chrome หรือค้นค้างไว้) "
+                     "ยอดรวมยังไม่รวมค่าวัสดุของแถวเหล่านี้ ให้ค้นราคาให้ครบแล้วสร้างไฟล์ใหม่ (นับเมื่อสร้างไฟล์)")
     if ask:
         notes.append(f"ช่องราคาวัสดุที่ระบายสีเหลือง {len(ask)} ช่อง: ร้านที่ค้นไม่มีสินค้านี้ หรือไม่ใช่สินค้าหน้าร้าน ให้{ASK} แล้วพิมพ์ราคาลงในช่องนั้น "
                      "ยอดรวมยังไม่รวมค่าวัสดุของช่องเหล่านี้ (นับเมื่อสร้างไฟล์ พิมพ์ราคาแล้วยอดรวมรวมให้เอง สีและข้อความนี้ไม่เปลี่ยน)")
@@ -1044,6 +1056,15 @@ def selftest():
     # no price: the card's count is the rows with nothing priced plus the shop-to-ask rows that carry labour
     np = one(row("ก", 1, "ชุด", None, 50, "⚠ ไทวัสดุไม่มี " + ASK))
     assert no_price(np) == ["ก"] + unpriced(np) and "ก" not in unpriced(np), (no_price(np), unpriced(np))   # the other sheets keep theirs
+    # not searched yet (r184: 47 such rows with labour 0 or a labour price, card said 16): counted, never yellow
+    for lab_price in (0, 461):
+        ns = one(row("ข", 1, "ชุด", None, lab_price, "⚠ " + UNSEARCHED + ": ไม่ได้ต่อ Claude in Chrome"))
+        assert no_price(ns) == ["ข"] + unpriced(ns) and unsearched(ns) == ["ข"] and "ข" not in [lab for lab, _ in to_ask(ns)], (no_price(ns), unsearched(ns))
+        vals = [v[0] for v in at(ops(ns), "หมายเหตุ")["values"]]
+        assert any(f"ยังไม่ได้ค้นราคาวัสดุ 1 แถว" in v for v in vals), vals
+        assert yellow(ops(ns)) == yellow(ops(one(row("ข", 1, "ชุด", 5, lab_price, "")))), "an unsearched row is not highlighted"
+    assert not unsearched(one(row("ค", 1, "ชุด", 9, 0, "⚠ " + UNSEARCHED))), "a row priced since is not counted"
+    assert "ค่าแรงขุดดิน" not in no_price(one(row("ค่าแรงขุดดิน", 3, "ลบ.ม.", None, 153, "ค่าแรง ว480"))), "a labour-only row is priced"
     try:
         check(one(row("คอนกรีตผสมเสร็จ 240 ksc", 4.2, "ลบ.ม.", 1, 1, "", None, None)))
         raise AssertionError("ready-mix 4.2 passed")
@@ -1131,8 +1152,8 @@ def main(argv):
     except OSError as err:
         sys.exit(f"build_boq: เขียนไฟล์ไม่ได้ (โฟลเดอร์ไม่มี หรือไฟล์เปิดค้างอยู่ในโปรแกรมอื่น): {err}")
     if not blank:
-        print(f"rows {n} · no price {len(no_price(d))} (การ์ด: ยังไม่รวม; = nothing priced {len(unpriced(d))} + ask a shop with labour "
-              f"{len(no_price(d)) - len(unpriced(d))}) · ask a shop {len(to_ask(d))} · backup prices {from_backup(d)[0]} ({from_backup(d)[1]:,.2f} บาท)"
+        print(f"rows {n} · no price {len(no_price(d))} (การ์ด: ยังไม่รวม; = nothing priced {len(unpriced(d))} + ask a shop or not searched, "
+              f"with labour {len(no_price(d)) - len(unpriced(d))}) · not searched {len(unsearched(d))} · ask a shop {len(to_ask(d))} · backup prices {from_backup(d)[0]} ({from_backup(d)[1]:,.2f} บาท)"
               f" · labour estimates {est_labour(d)[0]} ({est_labour(d)[1]:,.2f} บาท)"
               f" · promotions ≥20% {promotions(d)[0]} ({promotions(d)[1]:,.2f} บาท) · if every promotion ended +{promotion_rise(d):,.2f}"
               f" · labour to ask {len(labour_ask(d))}")

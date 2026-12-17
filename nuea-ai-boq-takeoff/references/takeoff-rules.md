@@ -59,7 +59,7 @@ rows: the material in packs and the labour in m² (the material row's labour emp
 |---|---|---|
 | paint | pails: the spec's `buckets` (area ÷ `per_bucket`, m² per pail at the spec's `coats`), summed per product and rounded up; no spec → area × coats ÷ the coverage the product states. A spec whose words say one coat while its `per_bucket` is the two-coat figure → ask, and note it `⚠` | m² |
 | brick wall | bricks (`ก้อน`, per m² × 1.05) and mortar (bags or m³) | m² |
-| plaster | ready plaster bags (coverage per bag at the thickness) | m² |
+| plaster | ready plaster bags: area × kg per m² at the spec's thickness ÷ the bag's kg × 1.10 (uneven walls, droppings), rounded up once per product. The kg per m² is the chosen product's own label figure; a label with none, or no product yet: TPI's figures for its M200 general plaster (50 kg bag), 17 kg/m² at 10 mm and 23 kg/m² at 15 mm, another thickness by the line through them (5 + 1.2 × mm); the kg figure decides, not an m² a bag. A label range → its higher end; a label figure at another thickness → × the spec's mm ÷ the label's mm; plaster for lightweight blocks whose label gives no figure → ask the user and note it `⚠`. The note gives the rate and its source | m² |
 | tiles | m² × 1.05, adhesive bags and grout from the spec's `adh_bags` and `grout_kg` when the stage wrote them; else 1 bag per 5 m² and 1 bag per 3 m² | m² |
 | boards (gypsum, cement, fibre) | sheets = area ÷ sheet area × 1.05, not the spec's piece count | m² |
 | wire THW ≤ 4 mm² | 100 m rolls, from the route length the spec gives (its drops included, no extra); larger sizes by the metre | m |
